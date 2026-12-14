@@ -18,7 +18,7 @@ const phases = {
   ping: ['Ping', 'Mengukur waktu respons.', 'Satu warm-up, lalu 9 sampel RTT HTTP.'],
   jitter: ['Jitter', 'Menghitung variasi RTT.', 'Rata-rata selisih absolut antara sampel berurutan.'],
   download: ['Download', 'Mengukur download.', 'Membaca byte transfer paralel dengan satu interval pengukuran.'],
-  upload: ['Upload', 'Mengukur upload.', 'Rata-rata berubah setelah server mengonfirmasi byte tiap request.'],
+  upload: ['Upload', 'Mengukur upload.', 'Progres byte browser ditampilkan sementara; hasil akhir menunggu konfirmasi server.'],
   finalizing: ['Finalizing', 'Menyiapkan ringkasan.', 'Memvalidasi seluruh hasil pengujian.'],
   completed: ['Selesai', 'Pengujian selesai.', 'Gauge menampilkan hasil download. Semua metrik tersedia di sebelahnya.'],
   cancelled: ['Dibatalkan', 'Pengujian dibatalkan.', 'Tidak ada hasil lengkap yang disimpan. Anda dapat mencoba lagi.'],
@@ -50,7 +50,7 @@ function setDownloadBasis(byteBasis) {
   $('download-card').title = applicationThroughput
     ? 'Throughput aplikasi: seluruh fase dihitung dari byte payload setelah dekompresi.'
     : downloadByteBasis ? 'Throughput body HTTP: byte sebelum dekompresi, tanpa header atau overhead transport.' : '';
-  $('graph-description').textContent = `Sumbu horizontal menunjukkan waktu sejak pengujian dimulai dalam detik. Sumbu vertikal menunjukkan Mbps rata-rata berjalan sejak transfer terukur pertama pada setiap fase. Download berwarna hijau dan upload berwarna ungu. Pemanasan tidak masuk hasil. ${applicationThroughput ? 'Download memakai payload setelah dekompresi. Titik dengan basis sebelumnya telah dihapus.' : 'Download memakai ukuran body HTTP yang terukur.'} File download terkompresi dan upload menghasilkan titik setelah request selesai.`;
+  $('graph-description').textContent = `Sumbu horizontal menunjukkan waktu sejak pengujian dimulai dalam detik. Sumbu vertikal menunjukkan Mbps rata-rata berjalan sejak transfer terukur pertama pada setiap fase. Download berwarna hijau dan upload berwarna ungu. Pemanasan tidak masuk hasil. ${applicationThroughput ? 'Download memakai payload setelah dekompresi. Titik dengan basis sebelumnya telah dihapus.' : 'Download memakai ukuran body HTTP yang terukur.'} File download terkompresi menghasilkan titik setelah selesai. Upload memakai progres byte yang dilaporkan browser jika tersedia (sementara), dengan titik akhir berdasarkan ACK server. Tanpa progres browser, titik upload hanya muncul setelah ACK.`;
 }
 
 function renderDiagnostics(result) {
@@ -212,6 +212,7 @@ function resetTest() {
   $('test-time').textContent = formatDate(new Date().toISOString());
   $('graph-status').textContent = 'Menunggu transfer data';
   setDownloadBasis(null);
+  $('upload-legend').textContent = 'Upload';
   gauge.reset();
   graph.reset();
 }
@@ -250,7 +251,7 @@ function setState({ state, progress, message }) {
     element.classList.toggle('is-active', running && index === stageOrder[state]);
     element.classList.toggle('is-complete', (stageOrder[state] ?? -1) > index);
   });
-  if (state === 'upload') $('graph-status').textContent = 'Menunggu konfirmasi byte dari server';
+  if (state === 'upload') $('graph-status').textContent = 'Menunggu progres upload dari browser';
   if (state === 'cancelled' || state === 'error') {
     $('graph-status').textContent = 'Transfer berhenti · sesi tidak lengkap';
     for (const name of ['download', 'upload', 'ping', 'jitter']) {
@@ -387,7 +388,7 @@ controller.addEventListener('metric', ({ detail }) => {
     gauge.setValue(value);
   } else {
     if (name === 'download') setDownloadBasis(details.byteBasis);
-    const basisLabel = name === 'download' ? (details.byteBasis === 'decoded-body' ? ' payload setelah dekompresi' : ' body HTTP') : ' diakui server';
+    const basisLabel = name === 'download' ? (details.byteBasis === 'decoded-body' ? ' payload setelah dekompresi' : ' body HTTP') : details.byteBasis === 'browser-progress' ? ' progres browser' : ' diakui server';
     const concurrency = details.concurrencyPeak ? ` · puncak ${details.concurrencyPeak} request bersamaan` : '';
     $(`${name}-detail`).textContent = `${formatBytes(details.bytes)}${basisLabel} · ${(details.durationMs / 1000).toFixed(2)} s${concurrency}${details.provisional ? ' · sementara' : ''}`;
     if (!details.provisional && controller.state === name) gauge.setValue(value);
@@ -402,11 +403,16 @@ controller.addEventListener('sample', ({ detail }) => {
       : detail.compressed ? 'File selesai. Rata-rata memakai byte body HTTP sebelum dekompresi dan satu interval bersama.'
         : 'Byte transfer paralel dihitung dengan satu interval bersama. Angka menunjukkan rata-rata berjalan.';
   } else {
-    $('test-detail').textContent = 'Rata-rata memakai byte yang diakui server sejak request terukur pertama. Request yang belum diakui tidak menambah byte hasil.';
+    if (detail.byteBasis === 'browser-progress') {
+      $('upload-legend').textContent = 'Upload (progres browser)';
+      $('test-detail').textContent = `Progres sementara browser: ${formatBytes(detail.bytes)} · ${formatBytes(detail.confirmedBytes)} diakui server. Hasil akhir hanya memakai ACK.`;
+    } else {
+      $('test-detail').textContent = 'Rata-rata memakai byte yang diakui server sejak request terukur pertama. Request yang belum diakui tidak menambah byte hasil.';
+    }
   }
   gauge.setValue(detail.mbps);
   graph.addPoint(detail);
-  const label = detail.phase === 'download' ? (detail.byteBasis === 'decoded-body' ? 'Payload setelah dekompresi' : 'Body HTTP') : 'Dikonfirmasi server';
+  const label = detail.phase === 'download' ? (detail.byteBasis === 'decoded-body' ? 'Payload setelah dekompresi' : 'Body HTTP') : detail.byteBasis === 'browser-progress' ? 'Progres browser (sementara)' : 'Dikonfirmasi server';
   const concurrency = Number.isInteger(detail.activeRequests) ? ` · ${detail.activeRequests} aktif` : '';
   $('graph-status').textContent = `${label} ${formatBytes(detail.bytes)} · ${detail.requests} request${concurrency}`;
 }, listenerOptions);
@@ -434,6 +440,7 @@ controller.addEventListener('complete', ({ detail }) => {
   $('graph-status').textContent = applicationThroughput
     ? 'Rata-rata fase · download memakai payload setelah dekompresi · selesai'
     : `Rata-rata fase · puncak ${download.concurrencyPeak} request download / ${upload.concurrencyPeak} upload`;
+  if (upload.liveProgress) $('graph-status').textContent += ' · titik akhir upload: ACK server';
   $('summary-title').textContent = 'Pengujian selesai.';
   $('summary-detail').textContent = `Download ${formatBytes(download.bytes)} ${applicationThroughput ? 'payload setelah dekompresi (throughput aplikasi)' : 'body HTTP'} dan upload ${formatBytes(upload.bytes)} diakui server. Total payload ${formatBytes(totalPayload)}, termasuk pemanasan ${formatBytes(warmupBytes)} yang tidak masuk hasil. Pengujian selesai dalam ${duration} detik. ${currentResult.notes.join(' ')}`;
   $('result-summary').hidden = false;

@@ -14,21 +14,92 @@ export function createUploadPayload(size = UPLOAD_MAX_BYTES) {
   return new Blob([bytes], { type: 'application/octet-stream' });
 }
 
-// Fetch cannot report bytes received by the server while a request is in flight.
-// A transfer becomes measurable only after the complete, validated server ACK.
-async function sendUpload(task, { signal, requestId, startedAt }, timeoutMs) {
+// XHR exposes browser-reported payload progress, not server receipt. The
+// existing Fetch path remains available when XHR is absent. Neither path
+// counts a byte in the final result before the validated server ACK.
+function xhrUpload(task, signal, onProgress) {
+  return new Promise((resolve, reject) => {
+    throwIfAborted(signal);
+    const xhr = new XMLHttpRequest();
+    let headersAt = null;
+    let settled = false;
+    let loaded = 0;
+    const cleanup = () => {
+      signal.removeEventListener('abort', onAbort);
+      xhr.upload.removeEventListener('progress', progress);
+      xhr.removeEventListener('readystatechange', headers);
+      xhr.removeEventListener('load', load);
+      xhr.removeEventListener('error', error);
+      xhr.removeEventListener('abort', aborted);
+      xhr.removeEventListener('timeout', timeout);
+    };
+    const finish = (failure, value, stop = false) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (stop) { try { xhr.abort(); } catch {} }
+      if (failure) reject(failure); else resolve(value);
+    };
+    const onAbort = () => finish(signal.reason || new DOMException('Upload dibatalkan.', 'AbortError'), null, true);
+    const progress = event => {
+      if (settled || signal.aborted || !Number.isSafeInteger(event.loaded)) return;
+      // Ignore invalid, duplicate or regressive counters. A request may report
+      // its entire body in one event; no intermediate samples are invented.
+      if (event.loaded <= loaded || event.loaded > task.bytes) return;
+      loaded = event.loaded;
+      try { onProgress(loaded); } catch (failure) { finish(failure, null, true); }
+    };
+    const headers = () => { if (xhr.readyState === 2 && headersAt === null) headersAt = performance.now(); };
+    const load = () => {
+      const endedAt = performance.now();
+      try {
+        throwIfAborted(signal);
+        const expected = new URL(task.url, globalThis.location.href).href;
+        if (xhr.responseURL !== expected) throw new TestError('Endpoint upload dialihkan. Pengukuran dihentikan.', 'INVALID_RESPONSE');
+        if (xhr.status < 200 || xhr.status >= 300) throw responseError({ status: xhr.status, headers: { get: name => xhr.getResponseHeader(name) } });
+        finish(null, { raw: xhr.responseText, status: xhr.status, headersAt: headersAt ?? endedAt, endedAt });
+      } catch (failure) { finish(failure); }
+    };
+    const error = () => finish(new TestError('Transfer upload gagal.', 'NETWORK'));
+    const aborted = () => finish(signal.reason || new DOMException('Upload dibatalkan.', 'AbortError'));
+    const timeout = () => finish(new TestError('Request upload melewati batas waktu.', 'TIMEOUT'));
+    // Register before open for browser interoperability. Same-origin endpoint;
+    // XHR follows redirects natively, so verify the final response URL.
+    xhr.upload.addEventListener('progress', progress);
+    xhr.addEventListener('readystatechange', headers);
+    xhr.addEventListener('load', load);
+    xhr.addEventListener('error', error);
+    xhr.addEventListener('abort', aborted);
+    xhr.addEventListener('timeout', timeout);
+    signal.addEventListener('abort', onAbort, { once: true });
+    try {
+      xhr.open('POST', task.url, true);
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      throwIfAborted(signal);
+      xhr.send(task.body);
+    } catch (failure) { finish(failure, null, true); }
+  });
+}
+
+async function sendUpload(task, { signal, requestId, startedAt }, timeoutMs, onProgress = null) {
   const scope = createRequestScope(signal, timeoutMs);
   let response;
   try {
     throwIfAborted(scope.signal);
-    response = await fetch(task.url, {
-      method: 'POST', body: task.body, headers: { 'Content-Type': 'application/octet-stream' },
-      signal: scope.signal, cache: 'no-store', credentials: 'same-origin', redirect: 'error',
-    });
-    const headersAt = performance.now();
-    if (!response.ok) throw responseError(response);
-    const raw = await response.text();
-    const endedAt = performance.now();
+    let raw, status, headersAt, endedAt;
+    if (typeof globalThis.XMLHttpRequest === 'function' && globalThis.location?.href) {
+      ({ raw, status, headersAt, endedAt } = await xhrUpload(task, scope.signal, loaded => onProgress?.(loaded)));
+    } else {
+      response = await fetch(task.url, {
+        method: 'POST', body: task.body, headers: { 'Content-Type': 'application/octet-stream' },
+        signal: scope.signal, cache: 'no-store', credentials: 'same-origin', redirect: 'error',
+      });
+      headersAt = performance.now();
+      if (!response.ok) throw responseError(response);
+      raw = await response.text();
+      endedAt = performance.now();
+      status = response.status || 200;
+    }
     throwIfAborted(scope.signal);
     let data;
     try { data = JSON.parse(raw); } catch { throw new TestError('Konfirmasi upload server tidak valid.', 'INVALID_RESPONSE'); }
@@ -40,10 +111,8 @@ async function sendUpload(task, { signal, requestId, startedAt }, timeoutMs) {
     const report = {
       requestId, bytes: data.receivedBytes, startedAt, endedAt, durationMs,
       headersMs: headersAt - startedAt, responseBodyMs: endedAt - headersAt,
-      status: response.status || 200,
+      status,
     };
-    // This optional diagnostic covers the Function's body-reading interval only.
-    // It excludes gateway buffering and is never used to calculate throughput.
     if (Number.isFinite(data.readDurationMs) && data.readDurationMs >= 0) report.serverReadMs = data.readDurationMs;
     return report;
   } catch (error) {
@@ -148,18 +217,25 @@ export async function measureUpload({
   let requests = 0;
   let lastReport;
   let lastSample;
-  let phaseStartedAt = 0;
-  const emitSample = (state, force = false) => {
-    if (!bytes || state.durationMs <= 0) return;
-    if (lastSample && lastSample.bytes === bytes && lastSample.durationMs === state.durationMs
-      && lastSample.activeRequests === state.activeRequests) return;
-    if (!force && lastSample && state.durationMs - lastSample.durationMs < 200) return;
-    const averageMbps = mbps(bytes, state.durationMs);
+  let phaseStartedAt = null;
+  const pendingProgress = new Map();
+  let sawBrowserProgress = false;
+  let activity = { activeRequests: 0, concurrency: measuredConcurrency, concurrencyPeak: 0 };
+  const observedBytes = () => bytes + [...pendingProgress.values()].reduce((sum, loaded) => sum + loaded, 0);
+  const emitSample = (state, force = false, final = false) => {
+    const count = final ? bytes : observedBytes();
+    if (!count || state.durationMs <= 0) return;
+    const browserProgress = sawBrowserProgress && !final;
+    const basis = browserProgress ? 'browser-progress' : 'server-ack';
+    if (lastSample && lastSample.bytes === count && lastSample.durationMs === state.durationMs
+      && lastSample.activeRequests === state.activeRequests && lastSample.byteBasis === basis) return;
+    if (!force && lastSample && state.durationMs - lastSample.durationMs < (sawBrowserProgress ? 100 : 200)) return;
+    const averageMbps = mbps(count, state.durationMs);
     lastSample = {
-      mbps: averageMbps, averageMbps, bytes, durationMs: state.durationMs, requests,
-      requestBytes: lastReport.bytes, requestSize: lastReport.bytes,
+      mbps: averageMbps, averageMbps, bytes: count, confirmedBytes: bytes, durationMs: state.durationMs, requests,
+      requestBytes: lastReport?.bytes ?? 0, requestSize: lastReport?.bytes ?? 0,
       activeRequests: state.activeRequests, concurrency: state.concurrency,
-      concurrencyPeak: state.concurrencyPeak,
+      concurrencyPeak: state.concurrencyPeak, byteBasis: basis, final,
     };
     onSample(lastSample);
   };
@@ -169,16 +245,26 @@ export async function measureUpload({
     maxRequests: maxRequests - warmupResult.requests,
     initialConcurrency: measuredConcurrency, maxConcurrency, adaptive,
     tuningMode: sustained ? 'sustained' : 'classic',
-    onActivity: state => onActivity({
-      activeRequests: state.activeRequests, concurrency: state.concurrency,
-      completedRequests: state.requests, confirmedBytes: bytes, reservedBytes: state.reservedBytes,
-      elapsedMs: state.startedAt === null ? 0 : performance.now() - state.startedAt,
-    }),
+    onActivity: state => {
+      activity = state;
+      onActivity({
+        activeRequests: state.activeRequests, concurrency: state.concurrency,
+        completedRequests: state.requests, confirmedBytes: bytes, reservedBytes: state.reservedBytes,
+        observedBytes: observedBytes(),
+        elapsedMs: state.startedAt === null ? 0 : performance.now() - state.startedAt,
+      });
+    },
     chooseTask: ({ remainingBytes }) => makeTask(Math.min(size, remainingBytes)),
-    transfer: (task, context) => sendUpload(task, context, timeoutMs),
+    transfer: (task, context) => sendUpload(task, context, timeoutMs, loaded => {
+      throwIfAborted(context.signal);
+      sawBrowserProgress = true;
+      pendingProgress.set(context.requestId, loaded);
+      if (phaseStartedAt !== null) emitSample({ ...activity, durationMs: performance.now() - phaseStartedAt });
+    }),
     onStart: ({ startedAt }) => { phaseStartedAt = startedAt; },
     onConcurrencyChange,
     onTransfer: (report, state) => {
+      pendingProgress.delete(report.requestId);
       bytes += report.bytes;
       requests += 1;
       lastReport = report;
@@ -203,10 +289,10 @@ export async function measureUpload({
   });
   throwIfAborted(signal);
   if (!bytes || !result.durationMs) throw new TestError('Tidak ada byte upload yang dikonfirmasi server.', 'EMPTY_UPLOAD');
-  emitSample(result, true);
+  emitSample(result, true, true);
   const transfers = result.transfers.map(report => transferDiagnostics(report, phaseStartedAt));
   return {
-    value: mbps(bytes, result.durationMs), bytes, durationMs: result.durationMs, requests, transfers,
+    value: mbps(bytes, result.durationMs), bytes, liveProgress: sawBrowserProgress, durationMs: result.durationMs, requests, transfers,
     shortMeasurement: result.durationMs < 3000, stopReason: result.stopReason,
     timingBasis: 'phase-wall-clock', concurrencyPeak: result.concurrencyPeak,
     concurrencyTimeline: result.concurrencyTimeline, warmup: warmupResult,

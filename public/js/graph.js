@@ -60,7 +60,7 @@ export class LiveGraph {
     if (!Number.isFinite(point.time) || point.time < 0 || !Number.isFinite(point.mbps) || point.mbps < 0) return;
     const previous = this.points.at(-1);
     if (previous && point.time < previous.time) return;
-    this.points.push({ phase: point.phase, time: point.time, mbps: point.mbps, discrete: point.phase === 'upload' || point.compressed === true });
+    this.points.push({ phase: point.phase, time: point.time, mbps: point.mbps, discrete: point.phase === 'upload' || point.compressed === true, final: point.phase === 'upload' && point.final === true, provisional: point.byteBasis === 'browser-progress' });
     if (this.points.length > MAX_POINTS) this.points.splice(0, this.points.length - MAX_POINTS);
     this.scheduleDraw();
   }
@@ -164,13 +164,18 @@ export class LiveGraph {
         ctx.lineCap = 'round';
         ctx.stroke();
       }
-      // Upload ACKs and completed compressed files are discrete observations.
+      // Browser upload progress, ACKs and completed compressed files are observed points.
       const dots = series.filter((point, index) => point.discrete || index === series.length - 1);
       ctx.fillStyle = COLORS[phase];
       for (const point of dots) {
         ctx.beginPath();
-        ctx.arc(x(point.time), y(point.mbps), phase === 'upload' ? 2 : 2.5, 0, Math.PI * 2);
+        ctx.arc(x(point.time), y(point.mbps), point.final ? 4 : phase === 'upload' ? 2 : 2.5, 0, Math.PI * 2);
         ctx.fill();
+        if (point.final) {
+          ctx.strokeStyle = '#f0efff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
       }
     }
     ctx.restore();

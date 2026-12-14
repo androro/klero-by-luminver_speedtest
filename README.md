@@ -1,6 +1,12 @@
 # Lumin Speedtest
 
-Versi **1.2.4** — lookup provider ASN dari Public IP tanpa token, kartu provider selalu tampil, dan perbaikan layout mobile dipertahankan. Informasi koneksi tetap otomatis sebelum GO. Engine transfer, profil, kalibrasi, kompresi, dan diagnostik v1.2.0 tetap dipertahankan.
+Versi **1.2.5** — live upload progress dari XMLHttpRequest, sementara hasil akhir tetap berdasarkan ACK server. Lookup provider tanpa token, preview koneksi, layout mobile, profil, kalibrasi, kompresi, dan batas data tetap dipertahankan.
+
+## Grafik upload real-time (v1.2.5)
+
+Browser memakai `XMLHttpRequest.upload` event `progress` untuk POST same-origin ke `/api/upload`. Nilai sementara memakai jumlah byte payload yang dilaporkan browser pada request aktif, ditambah byte yang telah diakui. Counter per request monoton, tidak boleh melebihi payload, dan dikeluarkan dari kumpulan progres ketika ACK tervalidasi sehingga tidak dihitung dua kali. Sampel diambil saat event nyata terjadi (maksimal sekitar 10/s), bukan hasil interpolasi. Jika browser mengirim event jarang, grafik tetap dapat memiliki sedikit titik. Pemanasan tidak menghasilkan sampel terukur. Grafik memberi label progres browser dan menandai titik akhir ACK; nilai sementara bukan bukti byte sudah diterima server.
+
+Hasil akhir, budget, timeout, pembatalan, adaptasi concurrency, dan riwayat tetap menggunakan metode lama. Tanpa XHR, Fetch dipakai dan grafik hanya berubah saat ACK; jika XHR tidak melaporkan progres, grafik juga tetap ACK-only. Tidak ada retry otomatis atau upload tambahan. XHR secara native mengikuti redirect; URL respons akhir divalidasi agar hasil dari endpoint yang dialihkan tidak diterima. Endpoint deployment harus tetap same-origin dan tidak melakukan redirect.
 
 Speedtest HTTP yang ringan, transparan, dan dapat dijalankan dengan **HTML, CSS, Vanilla JavaScript ES Modules, serta Vercel Functions**. Tidak menggunakan framework frontend, database, CDN JavaScript, font eksternal, atau dependency runtime.
 
@@ -230,7 +236,7 @@ Server membaca setiap chunk, menambah penghitung byte, dan membuang referensi ch
 
 Waktu frontend dimulai sebelum `fetch(POST)` dan berakhir setelah seluruh respons acknowledgment dibaca. Hasil hanya dihitung jika `receivedBytes` sama dengan jumlah byte yang dikirim. Waktu ini mencakup upload, overhead server, dan perjalanan respons kecil kembali ke browser. Vercel dapat melakukan buffering pada gateway/runtime sebelum handler berjalan. Field opsional `readDurationMs` hanya mengukur interval baca body di handler; ia bukan waktu upload dari browser dan **tidak dipakai** sebagai penyebut throughput atau untuk mengoreksi hasil. Tidak ada koreksi dengan mengurangi ping.
 
-**Fetch tidak memberikan callback portabel untuk byte upload yang sudah diterima server.** Gauge/grafik upload hanya berubah setelah tiap request dikonfirmasi. Membaca byte dari sebuah request stream di browser tidak dijadikan bukti byte telah melewati jaringan. Implementasi Blob POST juga menghindari kebutuhan request streaming/`duplex` yang dukungan lintas browser-nya lebih terbatas.
+**XHR melaporkan progres upload pada browser, bukan byte yang telah diterima server.** Gauge/grafik dapat diperbarui sementara dari progres aktual browser, dan hasil akhir hanya menerima ACK tervalidasi. Jika XHR tidak tersedia, Blob POST melalui Fetch tetap digunakan dengan pembaruan setelah ACK.
 
 ### Rumus dan agregasi
 
@@ -253,7 +259,7 @@ Upload memakai mode sustained: Standar mulai 4 (maksimal 12), Performa tinggi mu
 
 Algoritme adaptasi adalah heuristik terbatas, bukan jaminan kapasitas sudah jenuh. Yang dihitung adalah request Fetch aktif; HTTP/2 atau HTTP/3 dapat menggabungkannya pada koneksi transport yang sama. Jumlah request bukan jumlah koneksi TCP independen.
 
-Gauge dan grafik memperlihatkan **rata-rata throughput berjalan pada fase**, diperbarui sekitar setiap 200 ms saat ada data terukur baru, serta hasil terakhir. Angka upload hanya berubah setelah ACK. Download terkompresi dengan basis encoded hanya bertambah setelah ukuran body diketahui. Tidak ada animasi Mbps saat pemanasan atau sebelum byte yang sah tersedia.
+Gauge dan grafik memperlihatkan **rata-rata throughput berjalan pada fase**. Download diperbarui sekitar setiap 200 ms saat ada data terukur baru; upload dapat diperbarui sekitar setiap 100 ms dari event progres nyata browser (sementara), atau ACK jika progres tidak tersedia. Titik akhir upload memakai ACK server. Download terkompresi dengan basis encoded hanya bertambah setelah ukuran body diketahui. Tidak ada animasi Mbps saat pemanasan atau sebelum byte yang sah tersedia.
 
 Bagian **Rincian transfer** menyajikan waktu fase, total durasi request sebagai pembanding audit, alasan berhenti, puncak request aktif, pemanasan, dan tabel per request. Offset awal/akhir relatif terhadap fasenya. Pemanasan mempunyai interval sendiri, bukan offset yang dimasukkan ke fase terukur. Tombol salin diagnostik menghasilkan JSON tervalidasi tanpa URL cache-busting, payload, atau IP klien.
 
@@ -320,11 +326,11 @@ npx vercel
 npx vercel --prod
 ```
 
-CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.2.4 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
+CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.2.5 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
 
 ### Memperbarui deployment yang sudah ada
 
-Ganti source proyek dengan isi paket 1.2.4, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.2.4 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.2.4; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
+Ganti source proyek dengan isi paket 1.2.5, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.2.5 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.2.5; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
 
 ## Pengujian
 
@@ -365,7 +371,7 @@ Lihat **[laporan pengujian](docs/TEST-REPORT.md)** untuk hasil yang benar-benar 
 - Download CDN dan upload/ping Functions dapat memakai jalur, lokasi, load, dan cold-start berbeda. Konfigurasi default tidak memilih server geografis terdekat secara aktif.
 - Paralelisme sampai 8 request download / 16 upload mengurangi waktu menunggu antartransfer, tetapi Fetch tidak menjamin koneksi transport terpisah. Jalur, server, buffering Functions, heuristik adaptasi, dan batas payload masih berbeda dari Ookla. Belum ada klaim setara Ookla atau akurasi absolut.
 - Browser/perangkat, Wi-Fi, VPN, proxy, aktivitas lain, overhead HTTP/TLS, buffering, dan timer precision memengaruhi hasil. Tidak ada pengurangan latency dari angka throughput untuk membesarkan angka.
-- Fetch upload diperbarui per acknowledgment; pada koneksi lambat angka bisa tidak berubah sampai request selesai. Grafik tidak menginterpolasi byte yang belum dikonfirmasi.
+- Progres upload XHR dilaporkan browser dan dapat muncul tidak merata atau sekaligus; bukan bukti byte diterima server. Fetch atau browser tanpa event progres tetap ACK-only. Tidak ada titik sintetis.
 - Untuk download terkompresi, encoded body size diketahui setelah respons selesai sehingga kecepatan diperbarui per file. Jika metadata encoded tidak tersedia, hasil berlabel throughput aplikasi setelah dekompresi tidak dapat dibandingkan langsung dengan ukuran encoded atau total byte jaringan.
 - Durasi dibatasi budget data, sehingga koneksi sangat cepat dapat menghasilkan observasi sangat singkat. Koneksi sangat lambat dapat timeout dan akan menampilkan kegagalan yang jelas.
 - Riwayat hanya untuk browser/origin ini; tidak tersinkron antarperangkat. Penghapusan data browser menghapus riwayat.

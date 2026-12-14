@@ -87,6 +87,15 @@ try {
   assert.equal(await page.locator('#provider-item').isVisible(), true);
   assert.equal(await page.locator('#provider-value').textContent(), 'Tidak terdeteksi');
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.evaluate(async () => {
+    const { LiveGraph } = await import('/js/graph.js');
+    const addPoint = LiveGraph.prototype.addPoint;
+    window.uploadGraphSamples = [];
+    LiveGraph.prototype.addPoint = function (point) {
+      if (point.phase === 'upload') window.uploadGraphSamples.push({ ...point });
+      return addPoint.call(this, point);
+    };
+  });
   await page.click('#start-test');
   await page.waitForFunction(() => !document.getElementById('result-summary').hidden, null, { timeout: 125_000 });
   assert.equal(errors.length, 0, JSON.stringify(errors));
@@ -96,6 +105,18 @@ try {
   assert.equal(stored.length, 1);
   const result = stored[0];
   assert.equal(result.details.method, 'http-rtt-and-sustained-http-v4');
+  const uploadGraphSamples = await page.evaluate(() => window.uploadGraphSamples);
+  assert.ok(uploadGraphSamples.length > 0);
+  assert.equal(uploadGraphSamples.at(-1).byteBasis, 'server-ack');
+  assert.equal(uploadGraphSamples.at(-1).mbps, result.upload);
+  const liveSamples = uploadGraphSamples.filter(s => s.byteBasis === 'browser-progress');
+  if (liveSamples.length) {
+    assert.ok(liveSamples.every(s => s.confirmedBytes <= s.bytes));
+    assert.equal(uploadGraphSamples.at(-1).final, true);
+    assert.match(await page.locator('#upload-legend').textContent(), /progres browser/);
+  }
+  check('Live upload samples and final ACK agree with graph labels and persisted result', { liveSamples: liveSamples.length });
+
   for (const key of ['download', 'upload', 'ping', 'jitter']) assert.ok(Number.isFinite(result[key]) && result[key] >= 0);
   for (const phase of ['download', 'upload']) {
     const detail = result.details[phase];
