@@ -102,9 +102,18 @@ export class SpeedtestController extends EventTarget {
       };
 
       this.transition('download', 25);
-      const download = await measureDownload({ ...this.options.download, signal, onSample: data => sample('download', data) });
+      const download = await measureDownload({
+        ...this.options.download, signal,
+        onSample: data => sample('download', data),
+        onProgress: data => {
+          throwIfAborted(signal);
+          this.emit('downloadprogress', data);
+        },
+      });
       this.emit('metric', { name: 'download', value: download.value, details: download });
       if (!download.streaming) warn('Browser memakai pembacaan download penuh; grafik diperbarui setelah tiap file selesai.');
+      if (download.compressionDetected) warn('CDN mengompresi payload download; titik kecepatan untuk file terkompresi diperbarui setelah file selesai.');
+      if (download.byteBasis === 'decoded-body') warn('Ukuran body terkompresi tidak tersedia untuk sebagian request. Seluruh hasil download memakai payload setelah dekompresi (throughput aplikasi), sehingga tidak menunjukkan jumlah byte yang dikirim melalui jaringan.');
       if (download.shortMeasurement) warn('Durasi download kurang dari 3 detik karena batas transfer tercapai; hasil singkat lebih sensitif terhadap overhead.');
 
       this.transition('upload', 60);
@@ -125,7 +134,7 @@ export class SpeedtestController extends EventTarget {
         details: {
           download, upload, pingSamples: ping.samples,
           elapsedMs: performance.now() - session.started, warmupDiscarded: true,
-          method: 'http-rtt-and-sequential-http-throughput-v1',
+          method: 'http-rtt-and-sequential-http-throughput-v2',
         },
         notes,
       };

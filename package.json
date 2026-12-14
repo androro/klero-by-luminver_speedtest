@@ -1,6 +1,6 @@
 {
   "name": "lumin-speedtest",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "A transparent, dependency-free HTTP speed test for the browser and Vercel.",

@@ -9,6 +9,36 @@ function storageOrNull(storage) {
 
 function safeString(value, max = 160) { return typeof value === 'string' ? value.slice(0, max) : null; }
 const isNumber = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const isByteCount = value => Number.isSafeInteger(value) && value >= 0;
+const BYTE_BASES = new Set(['encoded-body', 'decoded-body']);
+const BYTE_SOURCES = new Set(['stream', 'resource-timing', 'content-length', 'decoded-fallback']);
+
+function cleanDownloadAudit(detail) {
+  // Version 1 records have no compression metadata. Keep them readable as recorded.
+  if (detail.byteBasis === undefined) return {};
+  if (!BYTE_BASES.has(detail.byteBasis) || !isByteCount(detail.decodedBytes) ||
+      !(detail.encodedBytes === null || isByteCount(detail.encodedBytes))) return null;
+  const measuredBytes = detail.byteBasis === 'decoded-body' ? detail.decodedBytes : detail.encodedBytes;
+  if (measuredBytes === null || measuredBytes !== detail.bytes) return null;
+  return {
+    byteBasis: detail.byteBasis, decodedBytes: detail.decodedBytes, encodedBytes: detail.encodedBytes,
+    compressionDetected: detail.compressionDetected === true,
+  };
+}
+
+function cleanTransfer(transfer, byteBasis) {
+  if (!transfer || !isNumber(transfer.bytes) || !isNumber(transfer.durationMs)) return null;
+  const clean = { bytes: transfer.bytes, durationMs: transfer.durationMs };
+  if (!byteBasis) return clean;
+  if (!isByteCount(transfer.decodedBytes) || !(transfer.encodedBytes === null || isByteCount(transfer.encodedBytes)) ||
+      !BYTE_SOURCES.has(transfer.byteSource) || typeof transfer.contentEncoding !== 'string' || !transfer.contentEncoding.length) return null;
+  const measuredBytes = byteBasis === 'decoded-body' ? transfer.decodedBytes : transfer.encodedBytes;
+  if (measuredBytes === null || measuredBytes !== transfer.bytes) return null;
+  return {
+    ...clean, decodedBytes: transfer.decodedBytes, encodedBytes: transfer.encodedBytes,
+    contentEncoding: safeString(transfer.contentEncoding, 80), byteSource: transfer.byteSource,
+  };
+}
 
 export function validateResult(value) {
   if (!value || typeof value !== 'object' || !['download', 'upload', 'ping', 'jitter'].every(key => isNumber(value[key])) ||
@@ -29,21 +59,26 @@ export function validateResult(value) {
   for (const phase of ['download', 'upload']) {
     const detail = value.details?.[phase];
     if (detail && isNumber(detail.bytes) && isNumber(detail.durationMs)) {
+      const audit = phase === 'download' ? cleanDownloadAudit(detail) : {};
+      if (audit === null) return null;
+      const transfers = Array.isArray(detail.transfers)
+        ? detail.transfers.slice(0, 40).map(transfer => cleanTransfer(transfer, audit.byteBasis)) : [];
+      if (audit.byteBasis && transfers.some(transfer => transfer === null)) return null;
       result.details[phase] = {
         bytes: detail.bytes, durationMs: detail.durationMs,
         requests: Number.isSafeInteger(detail.requests) && detail.requests >= 0 ? detail.requests : 0,
         shortMeasurement: detail.shortMeasurement === true,
         stopReason: safeString(detail.stopReason, 32),
         ...(phase === 'download' ? { streaming: detail.streaming !== false } : {}),
-        transfers: Array.isArray(detail.transfers)
-          ? detail.transfers.filter(t => t && isNumber(t.bytes) && isNumber(t.durationMs)).slice(0, 40).map(t => ({ bytes: t.bytes, durationMs: t.durationMs })) : [],
+        ...audit, transfers: transfers.filter(Boolean),
       };
     }
   }
   result.details.pingSamples = Array.isArray(value.details?.pingSamples) ? value.details.pingSamples.filter(isNumber).slice(0, 20) : [];
   result.details.elapsedMs = isNumber(value.details?.elapsedMs) ? value.details.elapsedMs : null;
   result.details.warmupDiscarded = value.details?.warmupDiscarded === true;
-  result.details.method = 'http-rtt-and-sequential-http-throughput-v1';
+  result.details.method = value.details?.method === 'http-rtt-and-sequential-http-throughput-v2'
+    ? 'http-rtt-and-sequential-http-throughput-v2' : 'http-rtt-and-sequential-http-throughput-v1';
   return result;
 }
 
@@ -89,10 +124,16 @@ export function clearHistory(storage) {
 }
 
 export function formatResultText(result) {
+  const byteBasis = result.details?.download?.byteBasis;
+  const applicationThroughput = byteBasis === 'decoded-body';
   const lines = [
     'Lumin Speedtest',
     `Waktu: ${formatDate(result.timestamp)} (${Intl.DateTimeFormat().resolvedOptions().timeZone})`,
-    `Download: ${formatNumber(result.download)} Mbps`,
+    `Download${applicationThroughput ? ' (throughput aplikasi)' : ''}: ${formatNumber(result.download)} Mbps`,
+    ...(byteBasis === 'encoded-body'
+      ? ['Basis download: byte body HTTP sebelum dekompresi; tidak mencakup header atau overhead transport.']
+      : applicationThroughput
+        ? ['Basis download: byte payload setelah dekompresi. Ukuran body terkompresi tidak tersedia untuk sebagian request; seluruh fase memakai basis payload.'] : []),
     `Upload: ${formatNumber(result.upload)} Mbps`,
     `Ping HTTP (median): ${formatNumber(result.ping)} ms`,
     `Jitter HTTP (rata-rata |ΔRTT|): ${formatNumber(result.jitter)} ms`,

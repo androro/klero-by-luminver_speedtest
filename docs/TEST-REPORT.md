@@ -1,10 +1,10 @@
 # Lumin Speedtest — Laporan Implementasi dan Pengujian
 
-Tanggal: **14 Desember 2026**. Versi aplikasi: **1.0.0**. Runtime pengujian: **Node.js v24.24.0** pada Linux.
+Tanggal: **14 Desember 2026**. Versi aplikasi: **1.0.1**. Runtime pengujian: **Node.js v24.24.0** pada Linux.
 
 ## Status
 
-**Implementasi selesai, build lokal lulus, dan 56 dari 56 tes otomatis lulus.** Endpoint dan engine telah menjalankan transfer HTTP nyata pada server lokal. Verifikasi UI pada browser rendering nyata dan deployment Vercel produksi **belum selesai** karena batas lingkungan yang dijelaskan di bawah. Laporan ini tidak mengklaim sertifikasi akurasi internet atau hasil pengujian browser yang belum dijalankan.
+**Perbaikan kompresi selesai, build lokal lulus, dan 82 dari 82 tes otomatis lulus.** Endpoint dan engine telah menjalankan transfer HTTP nyata, termasuk gzip/Brotli, pada server lokal. Error versi lama berhasil direproduksi melalui browser pada domain pengguna. **Revisi 1.0.1 belum diterbitkan ke domain tersebut**, sehingga pengujian sukses UI produksi dengan source perbaikan masih perlu dilakukan setelah redeploy. Laporan ini membedakan tes otomatis lokal, observasi deployment lama, dan validasi produksi yang masih tersisa.
 
 ## Audit awal dan keputusan arsitektur
 
@@ -23,11 +23,11 @@ Tanggal: **14 Desember 2026**. Versi aplikasi: **1.0.0**. Runtime pengujian: **N
 | Antarmuka | Header/navigation, indikator status perangkat, gauge SVG, GO/Cancel, empat metrik, grafik Canvas, informasi koneksi, summary, history, About. |
 | Ping | 1 warm-up dibuang, 9 sampel RTT HTTP, median. |
 | Jitter | Rata-rata selisih absolut RTT berurutan; tidak disebut sebagai packet jitter. |
-| Download | File random statis 1/5/10 MB, pembacaan stream, byte aktual, update berkala, fallback buffered yang diberi catatan. |
+| Download | File random statis 1/5/10 MB, stream, gzip/Brotli, encoded body size via Resource Timing/Content-Length, fallback throughput aplikasi berlabel, budget decoded, validasi ukuran. |
 | Upload | Payload acak dari browser, POST biner, hitungan byte server, validasi ACK, update hanya setelah konfirmasi. |
 | Controller | Semua fase, satu sesi aktif, cancel, error, timeout, coba lagi, cleanup. |
 | Visualisasi | Gauge easing hanya pada arc; Canvas dari observasi aktual dengan sumbu adaptif dan maksimal 360 titik. |
-| Riwayat | Maksimal 20 hasil lengkap, validasi/sanitasi, copy, hapus, kegagalan storage terlihat, IP tidak disimpan. |
+| Riwayat | Maksimal 20 hasil lengkap; metadata basis byte dan sumber ukuran tersimpan, riwayat lama tetap terbaca, copy/hapus, IP tidak disimpan. |
 | Keamanan | Payload limit, tipe/encoding/origin validation, no-store, CSP, rate limiting memory terbatas, tidak menyimpan body upload. |
 | Development | Server HTTP lokal dependency-free, generator payload, build validator, tes otomatis dan suite browser opsional. |
 
@@ -42,8 +42,8 @@ node --check tests/browser.mjs
 Ringkasan output tes final:
 
 ```text
-tests       56
-pass        56
+tests       82
+pass        82
 fail         0
 cancelled    0
 skipped      0
@@ -61,7 +61,10 @@ Build memverifikasi direktori output, payload statis, serta sintaks source API/h
 | `engine.test.mjs` | 12 | Lulus | Timing penuh, agregasi byte/durasi, streaming/fallback, respons invalid, mismatch ACK, abort dan timeout. |
 | `controller.test.mjs` | 8 | Lulus | Urutan fase, busy guard, cancellation, rerun, kegagalan upload/info, deadline sesi, cancel saat finalisasi. |
 | `live-http.test.mjs` | 3 | Lulus | Controller lengkap menggunakan native Fetch/Streams melalui HTTP, pembatalan mid-stream, timeout HTTP. |
-| **Total** | **56** | **Lulus** | Tidak ada tes gagal atau dilewati dalam suite Node. |
+| `compression.test.mjs` | 14 | Lulus | Encoded/decoded bytes, metadata timing terlambat, satu basis per fase, batas payload, validasi panjang, cache lokal/CDN, observer dan abort cleanup. |
+| `compressed-http.test.mjs` | 5 | Lulus | Native Fetch gzip/Brotli melalui HTTP, encoded size lebih besar, chunked fallback, pembatalan socket dan timer. |
+| `compression-results.test.mjs` | 7 | Lulus | Riwayat metadata, fallback salinan, validasi, kompatibilitas v1, progres controller dan pembatalan terkompresi. |
+| **Total** | **82** | **Lulus** | Tidak ada tes gagal atau dilewati dalam suite Node. |
 
 Fixture deterministik digunakan untuk menguji rumus dan kondisi error yang terkontrol. Fixture tidak dimuat oleh frontend dan tidak dipakai untuk menampilkan hasil. Suite HTTP memakai socket/request/transfer nyata.
 
@@ -85,6 +88,19 @@ Angka throughput loopback tidak dipresentasikan sebagai kapasitas ISP. Fokus tes
 - Deadline download 70 ms pada fixture HTTP lambat menghasilkan `TIMEOUT`, phase `error`, dan failed phase `download`; tidak ada completion/upload.
 - Unit tests memeriksa abort saat menunggu header, abort saat `reader.read()`, pelepasan lock reader, disposal timer scope, serta cleanup listener inter-sample delay.
 - Sesi gagal/dibatalkan tidak memancarkan event `complete`; LocalStorage hanya diisi pada completion yang valid.
+- Pembatalan download gzip nyata menutup socket dan timer pengirim sebelum payload selesai; tidak ada request atau titik kecepatan tambahan.
+- Pembatalan selama menunggu Resource Timing menghapus deadline, listener abort, dan observer. Penantian metadata dibatasi dan tidak masuk durasi throughput.
+
+### Bukti penanganan kompresi
+
+Lima tes tambahan menggunakan socket HTTP, native Fetch, native dekompresi gzip/Brotli, dan `performance.now()` yang nyata. Hanya ketersediaan Resource Timing dinonaktifkan pada suite ini untuk memilih cabang Content-Length/fallback secara deterministik. Suite metadata terpisah menggunakan fixture observer untuk kondisi browser yang tidak dapat dipicu secara andal oleh server lokal.
+
+- Gzip dan Brotli mengirim body encoded dengan Content-Length; frontend memvalidasi 1.000.000 decoded bytes lalu menghitung Mbps dari encoded bytes dan durasi aktual.
+- File acak dapat bertambah sedikit setelah gzip; engine menerima ukuran encoded tersebut tanpa clamp atau membuangnya sebagai payload invalid.
+- Respons Brotli chunked tanpa metadata ukuran menyebabkan seluruh fase memakai decoded bytes. Request terdahulu dihitung ulang dengan basis yang sama dan grafik diberi sinyal reset.
+- Resource Timing untuk URL yang tepat mengalahkan Content-Length; entry terlambat tetap tertangkap dan waktu tunggunya tidak membesarkan denominator.
+- Header panjang yang invalid, entry dengan decoded size yang tidak cocok, transfer terpotong, dan payload berlebih diuji. Error integritas tidak disembunyikan.
+- Cache lokal browser ditolak ketika dibuktikan metadata timing; header cache HIT dari CDN dengan transfer jaringan tetap diterima.
 
 ### Bukti validasi endpoint
 
@@ -103,9 +119,10 @@ Angka throughput loopback tidak dipresentasikan sebagai kapasitas ISP. Fokus tes
 
 Parser HTML dan pemeriksaan import menemukan:
 
-- **61 ID** tanpa duplikasi.
+- **63 ID** tanpa duplikasi.
 - Tidak ada anchor yang kehilangan target.
 - Tidak ada aset lokal atau ES Module import yang hilang.
+- Sepuluh modul frontend tersedia, termasuk helper Resource Timing; seluruh ID statis yang diakses app tersedia pada HTML.
 - Tidak ada aset frontend dari origin eksternal.
 - Ukuran file biner sesuai spesifikasi decimal MB.
 - Source gauge, Canvas, dan script browser lolos pemeriksaan sintaks.
@@ -113,6 +130,16 @@ Parser HTML dan pemeriksaan import menemukan:
 Pemeriksaan struktur ini **bukan** bukti bahwa layout telah dirender dengan benar pada semua viewport.
 
 ## Temuan yang diperbaiki
+
+### Penghentian download terkompresi pada deployment pengguna
+
+GO dijalankan melalui browser pada https://lumin-speedtest.vercel.app/. Versi yang sedang terpasang menyelesaikan ping/jitter lalu menampilkan error yang dilaporkan pengguna: `Payload dikompresi oleh server. Pengukuran dihentikan agar jumlah byte tidak menyesatkan.` Temuan ini membuktikan kegagalan versi lama di deployment tersebut; bukan hasil pengujian sukses revisi 1.0.1.
+
+Penyebab langsung adalah guard `Content-Encoding !== identity` pada engine 1.0.0. Revisi memisahkan ukuran body terkompresi dan ukuran payload setelah dekompresi. Integritas file tetap diperiksa; kecepatan terkompresi baru diperbarui setelah ukuran encoded tersedia. Bila metadata tidak tersedia, seluruh hasil download diberi label throughput aplikasi. Tidak ada upaya memalsukan Content-Encoding atau memaksa header Accept-Encoding dari browser.
+
+Audit awal perbaikan membandingkan seluruh 36 file paket 1.0.0 dengan source workspace dan tidak menemukan perbedaan. API dan static payload yang sudah berfungsi dipertahankan. Helper Resource Timing serta tiga berkas tes kompresi ditambahkan; tidak ada dependency runtime baru.
+
+### Temuan sebelumnya yang tetap tercakup
 
 Validasi public IPv6 semula perlu menangani bentuk alamat dengan leading zero, misalnya alamat dokumentasi yang ditulis dalam bentuk expanded. Normalisasi alamat ditambahkan sebelum filtering. Tes regresi memastikan alamat privat/dokumentasi tidak ditampilkan sebagai public IP.
 
@@ -123,11 +150,11 @@ Nilai metrik yang panjang mendapat ukuran font lebih kecil dan wrapping unit unt
 | Pemeriksaan | Status dan sebab |
 | --- | --- |
 | Chromium E2E, console dan browser network errors | Belum terverifikasi. Lingkungan menyediakan wrapper Chromium tanpa executable; unduhan binary Playwright mendapat HTTP 403. |
-| UI melalui browser cloud | Server lokal workspace tidak dapat diakses; browser mendapat connection refused, sehingga tidak ada hasil UI sukses yang diklaim. |
+| UI melalui browser cloud | Error kompresi versi lama berhasil direproduksi pada domain pengguna. Versi 1.0.1 lokal belum bisa diakses oleh browser cloud, sehingga alur sukses UI perbaikan belum diklaim. |
 | Layout responsif 320–1440 px dan visual gauge/Canvas | CSS dan struktur tersedia, tetapi belum terverifikasi melalui rendering browser aktual. |
 | Clipboard browser, reload LocalStorage nyata, interaksi pointer/keyboard | Implementasi tersedia, metode/history diuji di Node; integrasi browser menunggu suite opsional. |
 | Safari/iOS dan Chrome Android perangkat nyata | Belum diuji. |
-| Deployment Vercel, edge cache, cold start dan bandwidth internet | Belum dilakukan; tidak ada deployment akun pengguna yang dibuat. |
+| Deployment revisi 1.0.1, edge cache, cold start dan bandwidth internet | Source sudah diperbaiki; belum diterbitkan ke akun Vercel pengguna. Deployment lama dapat dibuka dan error diverifikasi, tetapi revisi perlu redeploy sebelum validasi sukses produksi. |
 
 Suite **`tests/browser.mjs`** disertakan agar verifikasi tersebut dapat dijalankan pada lingkungan dengan Chromium. Skenarionya mencakup viewport, transfer real melalui UI, console/network pada alur sukses, clipboard, history reload, cancel tanpa hasil parsial, error HTTP yang terlihat, dan hapus history. Script ini tidak dihitung sebagai tes lulus pada laporan saat ini.
 
@@ -144,6 +171,7 @@ npm run test:browser
 - Download CDN dan upload/ping Functions dapat berbeda lokasi/jalur; server tidak dipilih otomatis berdasarkan lokasi pengguna.
 - Durasi pendek karena budget data diberi catatan; total budget payload default sekitar 96 MB download + 32 MB upload.
 - Upload hanya memberi observasi baru setelah byte request diakui server.
+- Download terkompresi memberi titik kecepatan setelah file selesai. Tanpa metadata encoded, label throughput aplikasi menandai bahwa byte hasil dekompresi digunakan untuk seluruh fase.
 - Rate limiter memory bersifat per instance dan tidak melindungi file statis secara global. Deploy publik perlu pengaturan firewall/kuota sesuai kebutuhan.
 - Public IP/ISP hanya ditampilkan jika benar-benar tersedia. ISP pada MVP ini adalah `null`.
 - Browser tanpa Web Locks hanya mendapat jaminan sesi tunggal dalam tab/controller yang sama.

@@ -69,7 +69,7 @@ test('download aggregate is actual bytes divided by summed full request duration
   assert.equal(result.requests, 2);
   assert.equal(result.streaming, true);
   assert.equal(result.shortMeasurement, false);
-  assert.deepEqual(result.transfers, fixtures.map(({ bytes, durationMs }) => ({ bytes, durationMs })));
+  assert.deepEqual(result.transfers.map(({ bytes, durationMs }) => ({ bytes, durationMs })), fixtures);
   assert.match(requests[0].url, /1mb\.bin\?/);
   assert.match(requests[1].url, /5mb\.bin\?/);
   assert.ok(samples.length >= 2);
@@ -97,7 +97,7 @@ test('download fallback still starts its clock before headers and labels streami
   assert.equal(samples.length, 1, 'no pretend continuous progress in the arrayBuffer fallback');
 });
 
-test('compressed and non-binary download responses fail visibly and cancel their bodies', async (context) => {
+test('non-binary download responses fail visibly and cancel their bodies', async (context) => {
   const clock = clockFor(context);
   let fixture;
   let inspection;
@@ -107,7 +107,6 @@ test('compressed and non-binary download responses fail visibly and cancel their
     return resource.response;
   });
   for (const [headers, code] of [
-    [{ 'Content-Encoding': 'gzip' }, 'COMPRESSED_PAYLOAD'],
     [{ 'Content-Type': 'text/html' }, 'INVALID_PAYLOAD'],
   ]) {
     fixture = { headers };

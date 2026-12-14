@@ -101,13 +101,13 @@
               <progress id="progress-bar" value="0" max="100" aria-label="Tahap pengujian"></progress>
               <div class="phase-steps" aria-hidden="true"><span data-step="ping">Latency</span><span data-step="download">Download</span><span data-step="upload">Upload</span><span data-step="completed">Selesai</span></div>
             </div>
-            <p class="gauge-footnote"><svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg>Tes menggunakan data internet. Maksimum sekitar 128 MB.</p>
+            <p class="gauge-footnote"><svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg>Tes menggunakan data internet. Maksimum 128 MB payload, di luar overhead jaringan.</p>
           </section>
 
           <div class="telemetry-stack">
             <section class="metrics-grid" aria-label="Metrik hasil pengujian">
               <article class="metric-card metric-download" id="download-card">
-                <div class="metric-heading"><span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#icon-arrow-down"/></svg></span><h2>Download</h2></div>
+                <div class="metric-heading"><span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#icon-arrow-down"/></svg></span><h2 id="download-label">Download</h2></div>
                 <p class="metric-reading"><span id="download-value">—</span><span class="metric-unit">Mbps</span></p>
                 <p class="metric-detail" id="download-detail">Menunggu pengujian</p>
               </article>
@@ -129,10 +129,10 @@
             </section>
 
             <section class="panel graph-panel" aria-labelledby="graph-title">
-              <div class="panel-header graph-panel-header"><h2 id="graph-title">Aktivitas jaringan</h2><div class="graph-legend"><span class="legend-download">Download</span><span class="legend-upload">Upload</span></div></div>
+              <div class="panel-header graph-panel-header"><h2 id="graph-title">Aktivitas jaringan</h2><div class="graph-legend"><span id="download-legend" class="legend-download">Download</span><span class="legend-upload">Upload</span></div></div>
               <div class="graph-container"><canvas id="live-graph" aria-label="Grafik throughput download dan upload terhadap waktu" aria-describedby="graph-description graph-status">Grafik kecepatan jaringan. Nilai hasil tersedia di kartu metrik.</canvas></div>
               <div class="graph-footer"><span id="graph-status">Menunggu transfer data</span><span class="live-label"><span aria-hidden="true"></span>LIVE</span></div>
-              <p id="graph-description" class="sr-only">Sumbu horizontal menunjukkan waktu sejak pengujian dimulai dalam detik. Sumbu vertikal menunjukkan Mbps. Download berwarna hijau dan upload berwarna ungu. Grafik upload diperbarui setelah setiap request diakui server.</p>
+              <p id="graph-description" class="sr-only">Sumbu horizontal menunjukkan waktu sejak pengujian dimulai dalam detik. Sumbu vertikal menunjukkan Mbps. Download berwarna hijau dan upload berwarna ungu. File download terkompresi dan upload menghasilkan titik kecepatan setelah setiap request selesai.</p>
             </section>
           </div>
         </div>
@@ -161,11 +161,11 @@
       </section>
 
       <section id="about" class="about-section" aria-labelledby="about-title">
-        <div class="section-heading"><div><p class="eyebrow">CLARITY BY DESIGN</p><h2 id="about-title">Angka yang punya penjelasan.</h2><p>Pengukuran nyata, dengan metode dan batasan yang terbuka.</p></div><span class="version-tag">LUMIN / 1.0</span></div>
+        <div class="section-heading"><div><p class="eyebrow">CLARITY BY DESIGN</p><h2 id="about-title">Angka yang punya penjelasan.</h2><p>Pengukuran nyata, dengan metode dan batasan yang terbuka.</p></div><span class="version-tag">LUMIN / 1.0.1</span></div>
         <div class="about-grid">
           <article class="about-card"><span class="about-number">01</span><h3>Latency &amp; kestabilan</h3><p>Ping adalah median dari 9 sampel RTT HTTP setelah satu warm-up. Jitter adalah rata-rata selisih absolut antara sampel RTT berturut-turut.</p><p class="about-caveat">Bukan ping ICMP atau packet jitter. Kegagalan HTTP tidak dihitung sebagai packet loss.</p></article>
-          <article class="about-card"><span class="about-number">02</span><h3>Transfer yang terukur</h3><p>Download membaca byte dari file statis bertahap. Upload mengirim data acak dan menghitung byte yang diakui server. Waktu diukur dengan Performance API.</p><p class="about-caveat">Mbps = byte × 8 ÷ detik ÷ 1.000.000. Grafik upload diperbarui per request yang selesai.</p></article>
-          <article class="about-card"><span class="about-number">03</span><h3>Konteks, bukan klaim absolut</h3><p>Download menggunakan CDN; ping dan upload menggunakan Functions. Jalur jaringan dapat berbeda. IP ditampilkan bila terdeteksi; ISP tidak ditebak.</p><p class="about-caveat">Maksimum sekitar 96 MB download + 32 MB upload. Tutup aktivitas jaringan lain untuk perbandingan yang lebih konsisten.</p></article>
+          <article class="about-card"><span class="about-number">02</span><h3>Transfer yang terukur</h3><p>Download membaca file statis bertahap. Bila CDN mengompresinya, ukuran body HTTP sebelum dekompresi diambil dari Resource Timing atau Content-Length. Tanpa informasi ukuran tersebut, seluruh download diberi label throughput aplikasi berdasarkan payload setelah dekompresi.</p><p class="about-caveat">Mbps = byte × 8 ÷ detik ÷ 1.000.000. Grafik file terkompresi diperbarui setelah file selesai; upload setelah server mengakui jumlah byte. Header dan overhead transport tidak masuk jumlah byte.</p></article>
+          <article class="about-card"><span class="about-number">03</span><h3>Konteks, bukan klaim absolut</h3><p>Download menggunakan CDN; ping dan upload menggunakan Functions. Jalur jaringan dapat berbeda. IP ditampilkan bila terdeteksi; ISP tidak ditebak.</p><p class="about-caveat">Batas payload 96 MB download setelah dekompresi + 32 MB upload. Jumlah trafik jaringan dapat berbeda. Tutup aktivitas jaringan lain untuk perbandingan yang lebih konsisten.</p></article>
         </div>
         <div class="about-bottom-note"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg><p>Payload upload hanya dihitung lalu dibuang. Aplikasi tidak menyimpan IP dalam riwayat, tidak memakai database, dan tidak mengirim hasil ke layanan analitik.</p></div>
       </section>

@@ -60,13 +60,20 @@ export class LiveGraph {
     if (!Number.isFinite(point.time) || point.time < 0 || !Number.isFinite(point.mbps) || point.mbps < 0) return;
     const previous = this.points.at(-1);
     if (previous && point.time < previous.time) return;
-    this.points.push({ phase: point.phase, time: point.time, mbps: point.mbps });
+    this.points.push({ phase: point.phase, time: point.time, mbps: point.mbps, discrete: point.phase === 'upload' || point.compressed === true });
     if (this.points.length > MAX_POINTS) this.points.splice(0, this.points.length - MAX_POINTS);
     this.scheduleDraw();
   }
 
   setPhase(phase) {
     this.phase = phase;
+    this.scheduleDraw();
+  }
+
+  clearPhase(phase) {
+    if (this.destroyed || !['download', 'upload'].includes(phase)) return;
+    // A changed byte basis must not share one line with observations on the old basis.
+    this.points = this.points.filter(point => point.phase !== phase);
     this.scheduleDraw();
   }
 
@@ -157,8 +164,8 @@ export class LiveGraph {
         ctx.lineCap = 'round';
         ctx.stroke();
       }
-      // A completed upload request is a discrete observation, not a progress event.
-      const dots = phase === 'upload' ? series : series.slice(-1);
+      // Upload ACKs and completed compressed files are discrete observations.
+      const dots = series.filter((point, index) => point.discrete || index === series.length - 1);
       ctx.fillStyle = COLORS[phase];
       for (const point of dots) {
         ctx.beginPath();
