@@ -1,0 +1,157 @@
+import { measurePing } from './ping.js';
+import { measureDownload } from './download.js';
+import { measureUpload, createUploadPayload, UPLOAD_MAX_BYTES } from './upload.js';
+import { abortError, calculateJitter, fetchJSON, TestError, throwIfAborted } from './utils.js';
+
+export const PHASES = Object.freeze(['initializing', 'ping', 'jitter', 'download', 'upload', 'finalizing', 'completed']);
+
+function cleanInfo(data) {
+  if (!data || data.status !== 'ok' || !data.server) throw new TestError('Informasi server tidak valid.', 'INVALID_RESPONSE');
+  const text = (value, max) => typeof value === 'string' ? value.slice(0, max) : null;
+  return {
+    server: {
+      name: text(data.server.name, 100) || 'Server pengujian',
+      region: text(data.server.region, 32),
+      platform: data.server.platform === 'vercel' ? 'vercel' : data.server.platform === 'local' ? 'local' : 'unknown',
+    },
+    client: { ip: text(data.client?.ip, 64), isp: text(data.client?.isp, 100) },
+    limits: { uploadMaxBytes: Number.isSafeInteger(data.limits?.uploadMaxBytes) && data.limits.uploadMaxBytes > 0
+      ? Math.min(data.limits.uploadMaxBytes, UPLOAD_MAX_BYTES) : UPLOAD_MAX_BYTES },
+  };
+}
+
+export class SpeedtestController extends EventTarget {
+  #session = null;
+  #state = 'idle';
+
+  constructor(options = {}) {
+    super();
+    // Options exist for deterministic integration tests; the UI has one fixed test profile.
+    this.options = options;
+  }
+
+  get running() { return this.#session !== null; }
+  get state() { return this.#state; }
+
+  emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
+
+  transition(state, progress, extra = {}) {
+    this.#state = state;
+    this.emit('statechange', { state, progress, ...extra });
+  }
+
+  cancel(reason = 'Pengujian dibatalkan.') {
+    if (!this.#session || this.#session.controller.signal.aborted) return false;
+    this.#session.controller.abort(abortError(reason));
+    return true;
+  }
+
+  async start() {
+    if (this.running) throw new TestError('Satu pengujian sedang berjalan.', 'BUSY');
+    const session = { controller: new AbortController(), started: performance.now(), timestamp: new Date().toISOString() };
+    this.#session = session;
+    const signal = session.controller.signal;
+    const timer = setTimeout(() => session.controller.abort(new TestError(
+      'Pengujian melewati batas 120 detik. Tidak ada hasil lengkap yang disimpan.', 'SESSION_TIMEOUT'
+    )), this.options.sessionTimeoutMs ?? 120_000);
+    let payload = null;
+    let result = null;
+    let failed = null;
+    let cancelled = false;
+    const notes = [];
+    const warn = message => { notes.push(message); this.emit('warning', { message }); };
+
+    try {
+      this.transition('initializing', 0);
+      let info = {
+        server: { name: 'Server pengujian', region: null, platform: 'unknown' },
+        client: { ip: null, isp: null }, limits: { uploadMaxBytes: UPLOAD_MAX_BYTES },
+      };
+      try {
+        info = cleanInfo(await fetchJSON('/api/info', { signal, timeoutMs: this.options.infoTimeoutMs ?? 6000 }));
+      } catch (error) {
+        throwIfAborted(signal);
+        warn(`Informasi koneksi tidak tersedia: ${error.message}`);
+      }
+      throwIfAborted(signal);
+      this.emit('info', info);
+      payload = createUploadPayload(info.limits.uploadMaxBytes);
+      throwIfAborted(signal);
+
+      this.transition('ping', 5);
+      const ping = await measurePing({
+        ...this.options.ping, signal,
+        onSample: sample => {
+          this.emit('pingprogress', sample);
+          this.transition('ping', 5 + sample.index / sample.total * 15);
+          if (!sample.warmup) this.emit('metric', { name: 'ping', value: sample.median, details: { sampleCount: sample.index, provisional: true } });
+        },
+      });
+      this.emit('metric', { name: 'ping', value: ping.value, details: { sampleCount: ping.samples.length, samples: ping.samples } });
+
+      this.transition('jitter', 22);
+      throwIfAborted(signal);
+      const jitter = calculateJitter(ping.samples);
+      this.emit('metric', { name: 'jitter', value: jitter, details: { sampleCount: ping.samples.length } });
+
+      const sample = (phase, data) => {
+        throwIfAborted(signal);
+        const time = (performance.now() - session.started) / 1000;
+        this.emit('sample', { phase, time, ...data });
+        this.emit('metric', { name: phase, value: data.averageMbps, details: { ...data, provisional: true } });
+      };
+
+      this.transition('download', 25);
+      const download = await measureDownload({ ...this.options.download, signal, onSample: data => sample('download', data) });
+      this.emit('metric', { name: 'download', value: download.value, details: download });
+      if (!download.streaming) warn('Browser memakai pembacaan download penuh; grafik diperbarui setelah tiap file selesai.');
+      if (download.shortMeasurement) warn('Durasi download kurang dari 3 detik karena batas transfer tercapai; hasil singkat lebih sensitif terhadap overhead.');
+
+      this.transition('upload', 60);
+      const upload = await measureUpload({
+        ...this.options.upload, signal, payload, maxRequestBytes: info.limits.uploadMaxBytes,
+        onSample: data => sample('upload', data),
+      });
+      this.emit('metric', { name: 'upload', value: upload.value, details: upload });
+      if (upload.shortMeasurement) warn('Durasi upload kurang dari 3 detik karena batas transfer tercapai; hasil singkat lebih sensitif terhadap overhead.');
+
+      this.transition('finalizing', 95);
+      throwIfAborted(signal);
+      result = {
+        id: globalThis.crypto?.randomUUID?.() || `test-${Date.now()}`,
+        timestamp: session.timestamp,
+        download: download.value, upload: upload.value, ping: ping.value, jitter,
+        server: info.server,
+        details: {
+          download, upload, pingSamples: ping.samples,
+          elapsedMs: performance.now() - session.started, warmupDiscarded: true,
+          method: 'http-rtt-and-sequential-http-throughput-v1',
+        },
+        notes,
+      };
+    } catch (error) {
+      const reason = signal.aborted ? signal.reason : error;
+      if (reason?.name === 'AbortError') cancelled = true;
+      else failed = reason instanceof TestError ? reason : new TestError(reason?.message || 'Pengujian gagal. Silakan coba lagi.', 'TEST_FAILED');
+    } finally {
+      clearTimeout(timer);
+      // Every request/reader has already settled in its own finally block here.
+      payload = null;
+      this.#session = null;
+    }
+
+    if (cancelled) {
+      this.transition('cancelled', 0, { message: signal.reason?.message || 'Pengujian dibatalkan.' });
+      return null;
+    }
+    if (failed) {
+      const phase = this.#state;
+      this.transition('error', 0, { message: failed.message, failedPhase: phase });
+      this.emit('failure', { error: failed, phase });
+      throw failed;
+    }
+    this.transition('completed', 100);
+    this.emit('complete', { result });
+    return result;
+  }
+}
