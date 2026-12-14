@@ -3,7 +3,9 @@ import { formatBytes, formatDate, formatNumber } from './utils.js';
 export const HISTORY_KEY = 'lumin-speedtest:history:v1';
 export const MAX_HISTORY = 20;
 export const PARALLEL_METHOD = 'http-rtt-and-adaptive-parallel-http-v3';
-const MAX_TRANSFERS = 80;
+export const SUSTAINED_METHOD = 'http-rtt-and-sustained-http-v4';
+export const isParallelMethod = method => method === PARALLEL_METHOD || method === SUSTAINED_METHOD;
+const MAX_TRANSFERS = 176;
 const MAX_HISTORY_CHARS = 2_000_000;
 
 function storageOrNull(storage) {
@@ -60,10 +62,31 @@ function cleanTransfer(transfer, byteBasis, parallel = false) {
   };
 }
 
-function cleanParallelAudit(detail, phase, transfers) {
+// Exact integral of overlapping, completed request intervals. Includes all
+// measured gaps; ACK latency is not subtracted from final throughput.
+export function transferActivity(detail) {
+  const events = detail.transfers.flatMap(t => [[t.startMs, 1], [t.endMs, -1]])
+    .sort((a, b) => a[0] - b[0]);
+  let previous = 0, active = 0, idleMs = 0, area = 0;
+  for (const [time, delta] of events) {
+    const span = Math.max(0, time - previous);
+    area += active * span;
+    if (!active) idleMs += span;
+    active += delta;
+    previous = time;
+  }
+  idleMs += Math.max(0, detail.durationMs - previous);
+  return { averageActive: area / detail.durationMs, idleMs,
+    meanPayloadBytes: detail.bytes / detail.requests };
+}
+
+function cleanParallelAudit(detail, phase, transfers, sustained) {
+  const maxParallel = sustained && phase === 'upload' ? 16 : 8;
+  const maxWarmup = sustained && phase === 'upload' ? 3 : 1;
+  const maxTransfers = sustained ? (phase === 'download' ? 128 : MAX_TRANSFERS) : 80;
   if (detail.timingBasis !== 'phase-wall-clock' || !isByteCount(detail.bytes) || detail.durationMs <= 0 ||
-      !Number.isSafeInteger(detail.requests) || detail.requests < 1 || detail.requests > MAX_TRANSFERS ||
-      !Number.isInteger(detail.concurrencyPeak) || detail.concurrencyPeak < 1 || detail.concurrencyPeak > 8 ||
+      !Number.isSafeInteger(detail.requests) || detail.requests < 1 || detail.requests > maxTransfers ||
+      !Number.isInteger(detail.concurrencyPeak) || detail.concurrencyPeak < 1 || detail.concurrencyPeak > maxParallel ||
       !isNumber(detail.requestDurationSumMs) || !isByteCount(detail.totalTransferredBytes) ||
       transfers.length !== detail.requests || transfers.some(transfer => transfer === null || transfer.endMs > detail.durationMs + 1)) return null;
   const totalBytes = transfers.reduce((sum, transfer) => sum + transfer.bytes, 0);
@@ -72,22 +95,23 @@ function cleanParallelAudit(detail, phase, transfers) {
       new Set(transfers.map(transfer => transfer.requestId)).size !== transfers.length) return null;
   const warmup = detail.warmup;
   if (!warmup || warmup.excluded !== true || !isByteCount(warmup.bytes) || !isNumber(warmup.durationMs) ||
-      !Number.isInteger(warmup.requests) || warmup.requests < 0 || warmup.requests > 1 ||
+      !Number.isInteger(warmup.requests) || warmup.requests < 0 || warmup.requests > maxWarmup ||
       !Array.isArray(warmup.transfers) || warmup.transfers.length !== warmup.requests) return null;
   const warmupTransfers = warmup.transfers.map(transfer => cleanTransfer(transfer,
     phase === 'download' ? (transfer?.byteSource === 'decoded-fallback' ? 'decoded-body' : 'encoded-body') : undefined, true));
   if (warmupTransfers.some(transfer => transfer === null)) return null;
   if (warmup.requests === 0 && (warmup.bytes !== 0 || warmup.durationMs !== 0)) return null;
-  if (warmup.requests === 1 && (warmup.bytes <= 0 || warmup.durationMs <= 0 ||
-      warmupTransfers[0].endMs > warmup.durationMs + 1 ||
-      (phase === 'download' ? warmupTransfers[0].decodedBytes : warmupTransfers[0].bytes) !== warmup.bytes)) return null;
+  if (warmup.requests > 0 && (warmup.bytes <= 0 || warmup.durationMs <= 0 ||
+      warmupTransfers.some(t => t.endMs > warmup.durationMs + 1) ||
+      new Set(warmupTransfers.map(t => t.requestId)).size !== warmup.requests ||
+      warmupTransfers.reduce((sum, t) => sum + (phase === 'download' ? t.decodedBytes : t.bytes), 0) !== warmup.bytes)) return null;
   const payloadBytes = phase === 'download' ? detail.decodedBytes : detail.bytes;
   if (!isByteCount(payloadBytes) || detail.totalTransferredBytes !== payloadBytes + warmup.bytes) return null;
   const timeline = detail.concurrencyTimeline;
   if (!Array.isArray(timeline) || timeline.length > 16) return null;
   const concurrencyTimeline = [];
   for (const point of timeline) {
-    if (!point || !isNumber(point.atMs) || !Number.isInteger(point.concurrency) || point.concurrency < 1 || point.concurrency > 8 ||
+    if (!point || !isNumber(point.atMs) || !Number.isInteger(point.concurrency) || point.concurrency < 1 || point.concurrency > maxParallel ||
         typeof point.reason !== 'string' || point.atMs < (concurrencyTimeline.at(-1)?.atMs ?? 0)) return null;
     concurrencyTimeline.push({ atMs: point.atMs, concurrency: point.concurrency, reason: point.reason.slice(0, 64) });
   }
@@ -118,7 +142,8 @@ export function validateResult(value) {
   };
   // Keep audit data, but deliberately never persist the public IP or arbitrary objects.
   result.details = {};
-  const parallel = value.details?.method === PARALLEL_METHOD;
+  const parallel = isParallelMethod(value.details?.method);
+  const sustained = value.details?.method === SUSTAINED_METHOD;
   for (const phase of ['download', 'upload']) {
     const detail = value.details?.[phase];
     if (detail && isNumber(detail.bytes) && isNumber(detail.durationMs)) {
@@ -127,7 +152,7 @@ export function validateResult(value) {
       const transfers = Array.isArray(detail.transfers)
         ? detail.transfers.slice(0, MAX_TRANSFERS).map(transfer => cleanTransfer(transfer, audit.byteBasis, parallel)) : [];
       if ((audit.byteBasis || parallel) && transfers.some(transfer => transfer === null)) return null;
-      const parallelAudit = parallel ? cleanParallelAudit(detail, phase, transfers) : {};
+      const parallelAudit = parallel ? cleanParallelAudit(detail, phase, transfers, sustained) : {};
       if (parallelAudit === null) return null;
       if (parallel && Math.abs(value[phase] - detail.bytes * 8 / detail.durationMs / 1000) > Math.max(0.000001, value[phase] * 0.00000001)) return null;
       result.details[phase] = {
@@ -137,13 +162,18 @@ export function validateResult(value) {
         stopReason: safeString(detail.stopReason, 32),
         ...(phase === 'download' ? { streaming: detail.streaming !== false } : {}),
         ...audit, ...parallelAudit, transfers: transfers.filter(Boolean),
+        ...(sustained ? { activity: transferActivity({ ...detail, transfers }) } : {}),
       };
     } else if (parallel) return null;
   }
   result.details.pingSamples = Array.isArray(value.details?.pingSamples) ? value.details.pingSamples.filter(isNumber).slice(0, 20) : [];
   result.details.elapsedMs = isNumber(value.details?.elapsedMs) ? value.details.elapsedMs : null;
   result.details.warmupDiscarded = value.details?.warmupDiscarded === true;
-  result.details.method = parallel ? PARALLEL_METHOD
+  if (sustained) {
+    if (!['standard', 'economy', 'performance'].includes(value.details.profile)) return null;
+    result.details.profile = value.details.profile;
+  }
+  result.details.method = parallel ? value.details.method
     : value.details?.method === 'http-rtt-and-sequential-http-throughput-v2'
       ? 'http-rtt-and-sequential-http-throughput-v2' : 'http-rtt-and-sequential-http-throughput-v1';
   return result;
@@ -195,7 +225,7 @@ export function clearHistory(storage) {
 export function formatResultText(result) {
   const byteBasis = result.details?.download?.byteBasis;
   const applicationThroughput = byteBasis === 'decoded-body';
-  const parallel = result.details?.method === PARALLEL_METHOD;
+  const parallel = isParallelMethod(result.details?.method);
   const lines = [
     'Lumin Speedtest',
     `Waktu: ${formatDate(result.timestamp)} (${Intl.DateTimeFormat().resolvedOptions().timeZone})`,
@@ -219,6 +249,11 @@ export function formatResultText(result) {
       if (!detail) continue;
       const warmup = detail.warmup;
       lines.push(`Rincian ${phase}: ${formatNumber(detail.durationMs / 1000)} s terukur, ${detail.requests} request, puncak ${detail.concurrencyPeak} request bersamaan. Pemanasan: ${formatBytes(warmup?.bytes || 0)} / ${formatNumber((warmup?.durationMs || 0) / 1000)} s, di luar hasil. Total payload termasuk pemanasan: ${formatBytes(detail.totalTransferredBytes)}.`);
+    }
+    if (result.details?.profile) lines.push(`Profil: ${result.details.profile}.`);
+    if (result.details?.method === SUSTAINED_METHOD) {
+      const a = transferActivity(result.details.upload);
+      lines.push(`Aktivitas upload: rata-rata ${formatNumber(a.averageActive)} request aktif; idle ${formatNumber(a.idleMs / 1000)} s; rata-rata payload ${formatBytes(a.meanPayloadBytes)}.`);
     }
     lines.push('Request bersamaan dapat memakai koneksi HTTP yang sama; jumlah request bukan jumlah koneksi TCP.');
   }

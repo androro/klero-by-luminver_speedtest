@@ -439,3 +439,47 @@ test('cancelling parallel uploads closes every pending acknowledgement and its s
   assert.equal(samples.length, 0);
   assert.equal(observations.requests.length, 4, 'no replacement uploads start after cancellation');
 });
+
+test('sustained calibration uses actual HTTP byte counts and drains before measured phase', { timeout: 8000 }, async context => {
+  const observations = await startFixture(context);
+  const activities = [];
+  const result = await measureUpload({ payload: new Blob([new Uint8Array(250_000)]),
+    maxRequestBytes: 250_000, maxBytes: 1_750_000, maxRequests: 7,
+    targetMs: 5000, timeoutMs: 2000, initialConcurrency: 4, maxConcurrency: 4,
+    adaptive: false, sustained: true, calibrate: true, onActivity: state => activities.push(state) });
+  assert.equal(result.warmup.requests, 3);
+  assert.equal(result.warmup.bytes, 750_000);
+  assert.equal(result.bytes, 1_000_000);
+  assert.equal(result.totalTransferredBytes, 1_750_000);
+  assert.equal(observations.uploadBytes, result.totalTransferredBytes);
+  assert.equal(result.concurrencyPeak, 4);
+  assert.equal(activities.at(-1).activeRequests, 0);
+  assert.equal(activities.at(-1).confirmedBytes, result.bytes);
+  assertPhaseClock(result);
+});
+
+test('sustained tuning evaluates the capped probe and returns to the previous bound on poor throughput', async context => {
+  let clock = 0;
+  context.mock.method(performance, 'now', () => clock);
+  const completions = [];
+  const pending = runTransferPool({ targetMs: 20_000, maxBytes: 20, maxRequests: 20,
+    initialConcurrency: 4, maxConcurrency: 6, adaptive: true, tuningMode: 'sustained',
+    chooseTask: () => ({bytes:1}), transfer: (task,{startedAt}) => new Promise(resolve => completions.push(() => resolve({bytes:1,startedAt,endedAt:clock}))) });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(completions.length,4);
+  clock = 1000;
+  completions.splice(0).forEach(f=>f());
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(completions.length,6);
+  clock = 9000;
+  completions.splice(0).forEach(f=>f());
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(completions.length,4);
+  for (const t of [10000,11000,12000]) {
+    clock=t; completions.splice(0).forEach(f=>f());
+    await new Promise(resolve=>setImmediate(resolve));
+  }
+  const result=await pending;
+  assert.deepEqual(result.concurrencyTimeline.map(t=>[t.concurrency,t.reason]),[[4,'initial'],[6,'probe'],[4,'backoff']]);
+  assert.equal(result.requests,20);
+});

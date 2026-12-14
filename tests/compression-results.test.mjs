@@ -187,7 +187,7 @@ test('controller forwards decoded progress without publishing speeds until compr
   assert.equal(downloadSamples.length, 1);
   assert.equal(downloadSamples[0].bytes, 600_000);
   assert.equal(result.details.download.byteBasis, 'encoded-body');
-  assert.equal(result.details.method, 'http-rtt-and-adaptive-parallel-http-v3');
+  assert.equal(result.details.method, 'http-rtt-and-sustained-http-v4');
   assert.ok(result.notes.some(note => /CDN mengompresi/.test(note)));
   assert.equal(result.notes.some(note => /throughput aplikasi/.test(note)), false);
   assert.ok(validateResult(result));

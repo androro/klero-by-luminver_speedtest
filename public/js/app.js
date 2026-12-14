@@ -1,7 +1,7 @@
-import { SpeedtestController, TEST_PROFILE } from './speedtest.js';
+import { SpeedtestController, TEST_PROFILES } from './speedtest.js';
 import { Gauge } from './gauge.js';
 import { LiveGraph } from './graph.js';
-import { clearHistory, copyDiagnostics, copyResult, HISTORY_KEY, loadHistory, PARALLEL_METHOD, saveResult } from './results.js';
+import { clearHistory, copyDiagnostics, copyResult, HISTORY_KEY, loadHistory, isParallelMethod, saveResult, transferActivity } from './results.js';
 import { formatBytes, formatDate, formatNumber } from './utils.js';
 
 const $ = id => document.getElementById(id);
@@ -32,7 +32,13 @@ let downloadByteBasis = null;
 let warmingPhase = null;
 const byteCount = new Intl.NumberFormat('id-ID');
 
-$('test-data-budget').textContent = formatBytes(TEST_PROFILE.download.maxBytes + TEST_PROFILE.upload.maxBytes);
+const profileSelect = $('test-profile');
+function updateBudget() {
+  const profile = TEST_PROFILES[profileSelect.value] || TEST_PROFILES.standard;
+  $('test-data-budget').textContent = formatBytes(profile.download.maxBytes + profile.upload.maxBytes);
+}
+profileSelect.addEventListener('change', updateBudget, listenerOptions);
+updateBudget();
 
 function setDownloadBasis(byteBasis) {
   downloadByteBasis = ['encoded-body', 'decoded-body'].includes(byteBasis) ? byteBasis : null;
@@ -63,6 +69,9 @@ function renderDiagnostics(result) {
       ['Byte dalam hasil', `${byteCount.format(detail.bytes)} B`],
       ['Request terukur', String(detail.requests)],
       ['Puncak bersamaan', `${detail.concurrencyPeak} request`],
+      ['Rata-rata request aktif', formatNumber(transferActivity(detail).averageActive)],
+      ['Waktu tanpa request aktif', `${formatNumber(transferActivity(detail).idleMs / 1000)} s`],
+      ['Rata-rata payload per request', formatBytes(transferActivity(detail).meanPayloadBytes)],
       ['Jumlah durasi request', `${formatNumber(detail.requestDurationSumMs / 1000)} s · bukan pembagi Mbps`],
       ['Pemanasan (di luar hasil)', warmup.requests ? `${formatBytes(warmup.bytes)} / ${formatNumber(warmup.durationMs / 1000)} s` : 'Tidak dijalankan'],
       ['Payload termasuk pemanasan', formatBytes(detail.totalTransferredBytes)],
@@ -153,7 +162,7 @@ function renderHistory(state) {
       dateCell.append(tag);
     }
     const method = document.createElement('small');
-    method.textContent = result.details?.method === PARALLEL_METHOD ? 'Paralel adaptif' : 'Berurutan · versi sebelumnya';
+    method.textContent = isParallelMethod(result.details?.method) ? `Paralel adaptif${result.details.profile ? ' · ' + result.details.profile : ''}` : 'Berurutan · versi sebelumnya';
     dateCell.append(document.createElement('br'), method);
     row.append(dateCell);
     for (const name of ['download', 'upload', 'ping', 'jitter']) {
@@ -224,6 +233,7 @@ function setState({ state, progress, message }) {
     lastState = state;
   }
   const running = !['idle', 'completed', 'cancelled', 'error'].includes(state);
+  profileSelect.disabled = running || startPending;
   $('start-test').hidden = running;
   $('start-test').disabled = running || navigator.onLine === false;
   $('cancel-test').hidden = !running;
@@ -253,6 +263,8 @@ function setState({ state, progress, message }) {
 async function startTest() {
   if (controller.running || startPending) return;
   startPending = true;
+  const profile = profileSelect.value;
+  profileSelect.disabled = true;
   resetTest();
   try {
     // Same-origin Web Locks also prevent another tab running a competing test.
@@ -264,16 +276,17 @@ async function startTest() {
           $('error-notice').hidden = false;
           return;
         }
-        await controller.start();
+        await controller.start(profile);
       });
     } else {
-      await controller.start();
+      await controller.start(profile);
     }
   } catch (error) {
     $('error-message').textContent = error.message || 'Pengujian gagal. Silakan coba lagi.';
     $('error-notice').hidden = false;
   } finally {
     startPending = false;
+    profileSelect.disabled = false;
     setConnectionStatus();
   }
 }
@@ -303,6 +316,11 @@ controller.addEventListener('throughputwarmup', ({ detail }) => {
 controller.addEventListener('concurrencychange', ({ detail }) => {
   if (warmingPhase) return;
   $('test-detail').textContent = `Transfer paralel adaptif · batas ${detail.concurrency} request aktif. Rata-rata memakai satu interval bersama.`;
+}, listenerOptions);
+controller.addEventListener('uploadactivity', ({ detail }) => {
+  if (controller.state !== 'upload' || warmingPhase) return;
+  $('test-detail').textContent = `${detail.activeRequests}/${detail.concurrency} request aktif · ${detail.completedRequests} selesai · ${formatBytes(detail.confirmedBytes)} diakui · ${formatNumber(detail.elapsedMs / 1000)} s`;
+  $('graph-status').textContent = `${detail.activeRequests} aktif · ${formatBytes(detail.reservedBytes)} dijadwalkan · ${formatBytes(detail.confirmedBytes)} diakui server`;
 }, listenerOptions);
 controller.addEventListener('downloadprogress', ({ detail }) => {
   if (!detail.compressed) return;

@@ -70,7 +70,7 @@ export async function measureUpload({
   targetMs = 10_000, timeoutMs = 25_000, maxBytes = 256_000_000,
   maxRequests = 80, initialConcurrency = 2, maxConcurrency = 8,
   adaptive = true, warmup = true, onWarmup = () => {}, onSample = () => {},
-  onConcurrencyChange = () => {},
+  onConcurrencyChange = () => {}, onActivity = () => {}, sustained = false, calibrate = false,
 } = {}) {
   throwIfAborted(signal);
   if (!(payload instanceof Blob) || payload.size < 1) throw new TestError('Payload upload belum siap.', 'INVALID_PAYLOAD');
@@ -79,7 +79,7 @@ export async function measureUpload({
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || !Number.isSafeInteger(maxRequests) || maxRequests < 1
     || !Number.isFinite(targetMs) || targetMs <= 0 || !Number.isFinite(timeoutMs) || timeoutMs <= 0
     || !Number.isSafeInteger(initialConcurrency) || initialConcurrency < 1
-    || !Number.isSafeInteger(maxConcurrency) || maxConcurrency < initialConcurrency || maxConcurrency > 8) {
+    || !Number.isSafeInteger(maxConcurrency) || maxConcurrency < initialConcurrency || maxConcurrency > 16) {
     throw new RangeError('Invalid upload measurement limits.');
   }
 
@@ -90,6 +90,8 @@ export async function measureUpload({
   const warmupBytes = Math.min(1_000_000, limit);
   const minimumRequestBytes = Math.min(64_000, limit);
   let size = Math.min(250_000, limit);
+  let measuredConcurrency = initialConcurrency;
+  let slowAcks = 0;
 
   // Warm-up counts towards both safety budgets, but never the measured phase.
   const skipReason = !warmup ? 'disabled' : maxRequests < 2 ? 'request-budget'
@@ -109,7 +111,36 @@ export async function measureUpload({
     warmupResult.transfers.push(transferDiagnostics(report, startedAt));
     const proposed = Math.round((report.bytes / report.durationMs * 1500) / 1000) * 1000;
     size = report.durationMs <= 2000 ? limit : Math.min(limit, Math.max(minimumRequestBytes, proposed));
-    onWarmup({ state: 'completed', bytes: report.bytes, durationMs: report.durationMs, requests: 1 });
+    if (sustained && report.durationMs > 2000) {
+      size = Math.min(limit, Math.max(minimumRequestBytes, Math.round(report.bytes / report.durationMs * 3000 / 1000) * 1000));
+      measuredConcurrency = Math.min(2, initialConcurrency);
+    }
+    // A second, concurrent pilot warms the actual transfer path. Its entire
+    // clock and confirmed bytes stay outside the measured phase.
+    if (sustained && calibrate && report.durationMs <= 2000 && maxConcurrency >= 2
+      && maxRequests >= 4 && maxBytes >= warmupResult.bytes + 2 * size + minimumRequestBytes) {
+      const pilot = await runTransferPool({
+        signal, targetMs: timeoutMs, maxBytes: 2 * size, maxRequests: 2,
+        initialConcurrency: 2, maxConcurrency: 2, adaptive: false,
+        chooseTask: ({ remainingBytes }) => makeTask(Math.min(size, remainingBytes)),
+        transfer: (task, context) => sendUpload(task, context, timeoutMs),
+      });
+      for (const item of pilot.transfers) {
+        const diagnostic = transferDiagnostics(item, startedAt);
+        warmupResult.transfers.push(diagnostic);
+        warmupResult.bytes += item.bytes;
+      }
+      warmupResult.durationMs = pilot.endedAt - startedAt;
+      warmupResult.requests += pilot.transfers.length;
+      const slowest = Math.max(...pilot.transfers.map(item => item.durationMs));
+      if (slowest > 8000) {
+        size = Math.max(minimumRequestBytes, Math.floor(size / 2));
+        measuredConcurrency = Math.min(2, initialConcurrency);
+      } else if (adaptive && mbps(pilot.transfers.reduce((sum, item) => sum + item.bytes, 0), pilot.durationMs) >= 25) {
+        measuredConcurrency = Math.min(maxConcurrency, Math.max(initialConcurrency, 4));
+      }
+    }
+    onWarmup({ state: 'completed', bytes: warmupResult.bytes, durationMs: warmupResult.durationMs, requests: warmupResult.requests });
   }
   throwIfAborted(signal);
 
@@ -136,7 +167,13 @@ export async function measureUpload({
   const result = await runTransferPool({
     signal, targetMs, maxBytes: maxBytes - warmupResult.bytes,
     maxRequests: maxRequests - warmupResult.requests,
-    initialConcurrency, maxConcurrency, adaptive,
+    initialConcurrency: measuredConcurrency, maxConcurrency, adaptive,
+    tuningMode: sustained ? 'sustained' : 'classic',
+    onActivity: state => onActivity({
+      activeRequests: state.activeRequests, concurrency: state.concurrency,
+      completedRequests: state.requests, confirmedBytes: bytes, reservedBytes: state.reservedBytes,
+      elapsedMs: state.startedAt === null ? 0 : performance.now() - state.startedAt,
+    }),
     chooseTask: ({ remainingBytes }) => makeTask(Math.min(size, remainingBytes)),
     transfer: (task, context) => sendUpload(task, context, timeoutMs),
     onStart: ({ startedAt }) => { phaseStartedAt = startedAt; },
@@ -149,7 +186,19 @@ export async function measureUpload({
       // Aim for ~1.5 s per acknowledged request. Size changes are bounded even
       // when concurrent requests finish out of order or a final tail is small.
       const proposed = Math.round((report.bytes / report.durationMs * 1500) / 1000) * 1000;
-      size = Math.min(limit, size * 2, Math.max(minimumRequestBytes, Math.ceil(size / 2), proposed));
+      if (sustained) {
+        // Concurrent ACK latency includes queueing and shared bandwidth; do not
+        // shrink every payload just because one ACK took >1.5 seconds.
+        slowAcks = report.durationMs > 8000 ? slowAcks + 1 : 0;
+        if (slowAcks >= 2 && report.bytes >= size) {
+          size = Math.max(minimumRequestBytes, Math.floor(size / 2));
+          slowAcks = 0;
+        } else if (report.durationMs < 2000 && report.bytes >= size) {
+          size = Math.min(limit, size * 2);
+        }
+      } else {
+        size = Math.min(limit, size * 2, Math.max(minimumRequestBytes, Math.ceil(size / 2), proposed));
+      }
     }
   });
   throwIfAborted(signal);

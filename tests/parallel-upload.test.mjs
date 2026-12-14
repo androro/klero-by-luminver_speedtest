@@ -319,3 +319,58 @@ test('optional server-read diagnostics are sanitized and never replace the brows
     assert.equal(result.durationMs, 1000);
   }
 });
+
+test('sustained upload calibrates parallel warm-up and retains full payload under moderate concurrent ACK latency', async context => {
+  const transport = controlledUploads(context);
+  const activity = [], stages = [];
+  const pending = measureUpload({ payload: payload(), sustained: true, calibrate: true,
+    maxBytes: 29_000_000, maxRequests: 8, initialConcurrency: 4, maxConcurrency: 4, adaptive: false,
+    onActivity: state => activity.push(state), onWarmup: state => stages.push(state) });
+  await transport.waitFor(1);
+  transport.calls[0].acknowledge(1100);
+  await transport.waitFor(3);
+  assert.deepEqual(transport.calls.slice(1, 3).map(c => c.options.body.size), [4_000_000, 4_000_000]);
+  transport.calls[1].acknowledge(3000);
+  await setImmediate();
+  assert.equal(transport.calls.length, 3, 'pilot drains before the measured clock starts');
+  transport.calls[2].acknowledge(3200);
+  await transport.waitFor(7);
+  assert.equal(stages.at(-1).requests, 3);
+  assert.equal(activity.at(-1).activeRequests, 4);
+  assert.equal(activity.at(-1).confirmedBytes, 0);
+  transport.calls[3].acknowledge(7000);
+  await transport.waitFor(8);
+  assert.equal(transport.calls[7].options.body.size, 4_000_000, 'do not shrink because a single parallel ACK took 3.8 s');
+  for (let i = 4; i < 8; i++) {
+    transport.calls[i].acknowledge(7100 + (i - 4) * 100);
+    await setImmediate();
+  }
+  const result = await pending;
+  assert.equal(result.warmup.bytes, 9_000_000);
+  assert.equal(result.warmup.durationMs, 3200);
+  assert.equal(result.bytes, 20_000_000);
+  assert.equal(result.totalTransferredBytes, 29_000_000);
+  assert.equal(result.durationMs, 4200);
+  assert.equal(result.value, 20_000_000 * 8 / (4200 * 1000));
+  assert.equal(result.concurrencyPeak, 4);
+  assert.equal(activity.at(-1).activeRequests, 0);
+  assert.equal(activity.at(-1).confirmedBytes, 20_000_000);
+  assert.equal(activity.at(-1).completedRequests, 5);
+});
+
+test('cancel during parallel calibration closes both requests without entering measured phase', async context => {
+  const transport = controlledUploads(context);
+  const parent = new AbortController();
+  const activity = [];
+  const pending = measureUpload({ payload: payload(), signal: parent.signal, sustained: true, calibrate: true,
+    maxBytes: 29_000_000, maxRequests: 8, initialConcurrency: 4, maxConcurrency: 4, onActivity: state => activity.push(state) });
+  await transport.waitFor(1);
+  transport.calls[0].acknowledge(1000);
+  await transport.waitFor(3);
+  parent.abort(new DOMException('cancel pilot', 'AbortError'));
+  await assert.rejects(pending, /cancel pilot/);
+  assert.equal(transport.active.size, 0);
+  assert.equal(transport.calls.length, 3);
+  assert.equal(activity.length, 0);
+  assert.equal(getEventListeners(parent.signal, 'abort').length, 0);
+});

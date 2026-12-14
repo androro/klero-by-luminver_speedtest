@@ -155,3 +155,7 @@ td button:hover { background: #223329; }
 .notice .icon { margin-top: 2px; width: 17px; height: 17px; }
 .notice-warning { border-color: #5b5132; color: #d8c797; background: #252317; }
 .toast { position: fixed; z-index: 30; left: 50%; bottom: 25px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); padding: 12px 20px; border: 1px solid #5a7963; border-radius: 10px; background: #23382b; color: #deeee2; box-shadow: 0 8px 40px #0006; font-size: 12px; text-align: center; }
+
+.profile-control { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin: .7rem 0; font-size: .8rem; }
+.profile-control select { min-width: 0; max-width: 100%; padding: .55rem .6rem; border-radius: .45rem; color: inherit; background: #15201d; border: 1px solid #40564b; font: inherit; }
+.profile-control select:focus-visible { outline: 2px solid #a6dbb6; outline-offset: 2px; }

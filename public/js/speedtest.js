@@ -7,7 +7,19 @@ export const PHASES = Object.freeze(['initializing', 'ping', 'jitter', 'download
 
 export const TEST_PROFILE = Object.freeze({
   download: Object.freeze({ targetMs: 12_000, maxBytes: 256_000_000, maxRequests: 64, initialConcurrency: 2, maxConcurrency: 8, adaptive: true, warmup: true }),
-  upload: Object.freeze({ targetMs: 10_000, maxBytes: 256_000_000, maxRequests: 80, initialConcurrency: 2, maxConcurrency: 8, adaptive: true, warmup: true }),
+  upload: Object.freeze({ targetMs: 10_000, maxBytes: 256_000_000, maxRequests: 80, initialConcurrency: 4, maxConcurrency: 12, adaptive: true, warmup: true, sustained: true, calibrate: true }),
+});
+
+export const TEST_PROFILES = Object.freeze({
+  standard: TEST_PROFILE,
+  economy: Object.freeze({
+    download: Object.freeze({ ...TEST_PROFILE.download, targetMs: 6_000, maxBytes: 32_000_000, maxRequests: 24 }),
+    upload: Object.freeze({ ...TEST_PROFILE.upload, targetMs: 6_000, maxBytes: 16_000_000, maxRequests: 32, initialConcurrency: 2, maxConcurrency: 4, calibrate: false }),
+  }),
+  performance: Object.freeze({
+    download: Object.freeze({ ...TEST_PROFILE.download, maxBytes: 640_000_000, maxRequests: 128 }),
+    upload: Object.freeze({ ...TEST_PROFILE.upload, maxBytes: 640_000_000, maxRequests: 176, maxConcurrency: 16 }),
+  }),
 });
 
 function cleanInfo(data) {
@@ -31,7 +43,7 @@ export class SpeedtestController extends EventTarget {
 
   constructor(options = {}) {
     super();
-    // Options exist for deterministic integration tests; the UI has one fixed test profile.
+    // Options exist for deterministic integration tests; the UI selects one bounded profile per session.
     this.options = options;
   }
 
@@ -51,8 +63,10 @@ export class SpeedtestController extends EventTarget {
     return true;
   }
 
-  async start() {
+  async start(profileName = 'standard') {
     if (this.running) throw new TestError('Satu pengujian sedang berjalan.', 'BUSY');
+    if (!Object.hasOwn(TEST_PROFILES, profileName)) throw new TestError('Profil tidak valid.', 'INVALID_OPTIONS');
+    const profile = TEST_PROFILES[profileName];
     const session = { controller: new AbortController(), started: performance.now(), timestamp: new Date().toISOString() };
     this.#session = session;
     const signal = session.controller.signal;
@@ -125,7 +139,7 @@ export class SpeedtestController extends EventTarget {
 
       this.transition('download', 25);
       const download = await measureDownload({
-        ...TEST_PROFILE.download, ...this.options.download, signal,
+        ...profile.download, ...this.options.download, signal,
         onSample: data => sample('download', data),
         onWarmup: data => throughputWarmup('download', data),
         onConcurrencyChange: data => concurrencyChange('download', data),
@@ -142,10 +156,11 @@ export class SpeedtestController extends EventTarget {
 
       this.transition('upload', 60);
       const upload = await measureUpload({
-        ...TEST_PROFILE.upload, ...this.options.upload, signal, payload, maxRequestBytes: info.limits.uploadMaxBytes,
+        ...profile.upload, ...this.options.upload, signal, payload, maxRequestBytes: info.limits.uploadMaxBytes,
         onSample: data => sample('upload', data),
         onWarmup: data => throughputWarmup('upload', data),
         onConcurrencyChange: data => concurrencyChange('upload', data),
+        onActivity: data => this.emit('uploadactivity', data),
       });
       this.emit('metric', { name: 'upload', value: upload.value, details: upload });
       durationNote('upload', upload);
@@ -160,7 +175,7 @@ export class SpeedtestController extends EventTarget {
         details: {
           download, upload, pingSamples: ping.samples,
           elapsedMs: performance.now() - session.started, warmupDiscarded: true,
-          method: 'http-rtt-and-adaptive-parallel-http-v3',
+          method: 'http-rtt-and-sustained-http-v4', profile: profileName,
         },
         notes,
       };

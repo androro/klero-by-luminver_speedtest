@@ -6,13 +6,13 @@ export async function runTransferPool({
   signal, targetMs, maxBytes, maxRequests,
   initialConcurrency = 2, maxConcurrency = 8, adaptive = true,
   chooseTask, transfer, onStart = () => {}, onTransfer = () => {},
-  onConcurrencyChange = () => {},
+  onConcurrencyChange = () => {}, onActivity = () => {}, tuningMode = 'classic',
 } = {}) {
   if (!Number.isFinite(targetMs) || targetMs <= 0 ||
       !Number.isSafeInteger(maxBytes) || maxBytes < 0 ||
       !Number.isSafeInteger(maxRequests) || maxRequests < 0 ||
       !Number.isInteger(initialConcurrency) || initialConcurrency < 1 ||
-      !Number.isInteger(maxConcurrency) || maxConcurrency < 1 || maxConcurrency > 8 ||
+      !Number.isInteger(maxConcurrency) || maxConcurrency < 1 || maxConcurrency > 16 ||
       initialConcurrency > maxConcurrency || typeof chooseTask !== 'function' || typeof transfer !== 'function') {
     throw new TestError('Konfigurasi transfer tidak valid.', 'INVALID_OPTIONS');
   }
@@ -34,7 +34,10 @@ export async function runTransferPool({
   let windowBytes = 0;
   let windowRequests = 0;
   let previousRate = null;
+  const sustained = tuningMode === 'sustained';
   let tuningFinished = !adaptive || initialConcurrency === maxConcurrency;
+  let probeBaseline = null;
+  let probePreviousConcurrency = initialConcurrency;
 
   const fail = error => {
     firstError ||= error;
@@ -56,9 +59,30 @@ export async function runTransferPool({
     if (tuningFinished || now - startedAt >= targetMs) return;
     const elapsed = now - windowStart;
     const completed = transfers.length - windowRequests;
-    if (elapsed < 750 || completed < concurrency) return;
+    if (elapsed < (sustained ? 1000 : 750) || completed < (sustained ? Math.max(2, Math.ceil(concurrency / 2)) : concurrency)) return;
     const rate = (completedPayloadBytes - windowBytes) / elapsed;
     let reason;
+    if (sustained) {
+      // Compare completed bytes in a full observation window. Probe only one
+      // bounded step at a time; even at the cap, evaluate the last probe.
+      if (probeBaseline !== null && rate < probeBaseline * 0.8) {
+        concurrency = probePreviousConcurrency;
+        reason = 'backoff';
+        tuningFinished = true;
+      } else if (probeBaseline !== null && rate < probeBaseline * 1.05) {
+        tuningFinished = true;
+      } else if (concurrency < maxConcurrency) {
+        probeBaseline = rate;
+        probePreviousConcurrency = concurrency;
+        concurrency = Math.min(maxConcurrency, concurrency * 2);
+        reason = 'probe';
+      } else tuningFinished = true;
+      if (reason) recordConcurrency(now, reason);
+      windowStart = now;
+      windowBytes = completedPayloadBytes;
+      windowRequests = transfers.length;
+      return;
+    }
     if (previousRate === null) {
       concurrency = Math.min(maxConcurrency, concurrency * 2);
       reason = 'probe';
@@ -112,9 +136,13 @@ export async function runTransferPool({
         fail(error);
       } finally {
         active.delete(pending);
+        if (!controller.signal.aborted) {
+          try { onActivity(state()); } catch (error) { fail(error); }
+        }
       }
     });
     active.add(pending);
+    onActivity(state());
   };
   try {
     while (true) {

@@ -73,16 +73,16 @@ try {
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('lumin-speedtest:history:v1')));
   assert.equal(stored.length, 1);
   const result = stored[0];
-  assert.equal(result.details.method, 'http-rtt-and-adaptive-parallel-http-v3');
+  assert.equal(result.details.method, 'http-rtt-and-sustained-http-v4');
   for (const key of ['download', 'upload', 'ping', 'jitter']) assert.ok(Number.isFinite(result[key]) && result[key] >= 0);
   for (const phase of ['download', 'upload']) {
     const detail = result.details[phase];
     assert.ok(detail.bytes > 0 && detail.durationMs > 0);
     assert.ok(Math.abs(result[phase] - detail.bytes * 8 / (detail.durationMs * 1000)) < 1e-8);
     assert.equal(detail.timingBasis, 'phase-wall-clock');
-    assert.ok(detail.concurrencyPeak >= 2 && detail.concurrencyPeak <= 8);
+    assert.ok(detail.concurrencyPeak >= 2 && detail.concurrencyPeak <= (phase === 'upload' ? 12 : 8));
     assert.equal(detail.warmup.excluded, true);
-    assert.equal(detail.warmup.requests, 1);
+    assert.ok(detail.warmup.requests >= 1 && detail.warmup.requests <= (phase === 'upload' ? 3 : 1));
     assert.ok(detail.warmup.bytes > 0 && detail.warmup.durationMs > 0);
     assert.ok(detail.totalTransferredBytes <= 256_000_000);
     assert.equal(detail.totalTransferredBytes, (phase === 'download' ? detail.decodedBytes : detail.bytes) + detail.warmup.bytes);
@@ -98,7 +98,7 @@ try {
   const expectedRows = ['download', 'upload'].reduce((count, phase) =>
     count + result.details[phase].requests + result.details[phase].warmup.requests, 0);
   assert.equal(await page.locator('#diagnostics-body tr').count(), expectedRows);
-  assert.equal(await page.locator('#diagnostics-body tr.is-warmup').count(), 2);
+  assert.equal(await page.locator('#diagnostics-body tr.is-warmup').count(), result.details.download.warmup.requests + result.details.upload.warmup.requests);
   check('Request diagnostics separate warm-up and measured transfers');
 
   for (const width of [320, 390, 768, 1440]) {
