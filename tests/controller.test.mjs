@@ -37,7 +37,7 @@ function installFixture(context, { fail = null, pending = null } = {}) {
       return { ok: true, body: null, async json() {
         return {
           status: 'ok', server: { name: 'Fixture server', region: null, platform: 'local' },
-          client: { ip: '1.1.1.1', isp: null }, limits: { uploadMaxBytes: 250_000 },
+          client: { ip: '1.1.1.1', isp: 'Fixture Network', asn: 'AS12345', country: 'Indonesia', lookupStatus: 'ok' }, limits: { uploadMaxBytes: 250_000 },
         };
       } };
     }
@@ -76,6 +76,8 @@ test('one completed controller run measures each phase in order and emits one re
   const phases = [];
   const completed = [];
   const failures = [];
+  const connectionInfo = [];
+  controller.addEventListener('info', event => connectionInfo.push(event.detail.client));
   controller.addEventListener('statechange', event => {
     if (phases.at(-1) !== event.detail.state) phases.push(event.detail.state);
   });
@@ -96,6 +98,8 @@ test('one completed controller run measures each phase in order and emits one re
   assert.equal(result.jitter, 0);
   assert.equal(result.upload, 20);
   assert.equal(result.client, undefined, 'displayed IP data must not enter persisted results');
+  assert.deepEqual(connectionInfo, [{ ip: '1.1.1.1', isp: 'Fixture Network', asn: 'AS12345', country: 'Indonesia', lookupStatus: 'ok' }]);
+  assert.ok(!JSON.stringify(result).includes('Fixture Network'));
   assert.equal(fixture.requests.filter(path => path === '/api/ping').length, 4);
 });
 

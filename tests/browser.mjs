@@ -48,8 +48,11 @@ try {
   assert.equal(await page.locator('#download-value').textContent(), '—');
   assert.equal(await page.locator('#test-data-budget').textContent(), '512 MB');
   assert.equal(await page.locator('#result-diagnostics').isVisible(), false);
-  assert.equal(testRequests.length, 0);
-  check('Idle UI shows no invented measurements and makes no measurement requests');
+  await page.waitForFunction(() => document.getElementById('server-value').textContent === 'Server lokal · development');
+  assert.equal(await page.locator('#ip-value').textContent(), 'Tidak terdeteksi');
+  assert.equal(await page.locator('#test-time').textContent(), 'Belum ada pengujian');
+  assert.deepEqual(testRequests.map(url => new URL(url).pathname), ['/api/info']);
+  check('Idle UI loads only connection metadata, with no measurement or invented metrics');
 
   for (const width of [320, 360, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 1000 });

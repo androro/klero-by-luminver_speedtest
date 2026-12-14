@@ -1,4 +1,5 @@
-import { SpeedtestController, TEST_PROFILES } from './speedtest.js';
+import { SpeedtestController, TEST_PROFILES, fetchConnectionInfo } from './speedtest.js';
+import { createConnectionPreview } from './connection-preview.js';
 import { Gauge } from './gauge.js';
 import { LiveGraph } from './graph.js';
 import { clearHistory, copyDiagnostics, copyResult, HISTORY_KEY, loadHistory, isParallelMethod, saveResult, transferActivity } from './results.js';
@@ -206,9 +207,7 @@ function resetTest() {
     $(`${name}-value`).classList.remove('is-long');
     $(`${name}-detail`).textContent = 'Menunggu pengujian';
   }
-  $('provider-value').textContent = 'Belum tersedia';
-  $('ip-value').textContent = 'Memeriksa…';
-  $('server-value').textContent = 'Memeriksa…';
+  // Keep the preview visible while Initialize refreshes current connection metadata.
   $('test-time').textContent = formatDate(new Date().toISOString());
   $('graph-status').textContent = 'Menunggu transfer data';
   setDownloadBasis(null);
@@ -266,7 +265,10 @@ async function startTest() {
   const profile = profileSelect.value;
   profileSelect.disabled = true;
   resetTest();
+  let started = false;
   try {
+    await connectionPreview.cancel();
+    if (lifetime.signal.aborted || navigator.onLine === false) return;
     // Same-origin Web Locks also prevent another tab running a competing test.
     if (navigator.locks?.request) {
       await navigator.locks.request('lumin-speedtest:measurement', { ifAvailable: true }, async lock => {
@@ -276,9 +278,11 @@ async function startTest() {
           $('error-notice').hidden = false;
           return;
         }
+        started = true;
         await controller.start(profile);
       });
     } else {
+      started = true;
       await controller.start(profile);
     }
   } catch (error) {
@@ -288,6 +292,7 @@ async function startTest() {
     startPending = false;
     profileSelect.disabled = false;
     setConnectionStatus();
+    if (!started) refreshConnectionPreview();
   }
 }
 
@@ -331,13 +336,39 @@ controller.addEventListener('downloadprogress', ({ detail }) => {
   $('test-detail').textContent = `Payload terkompresi: ${formatBytes(detail.requestDecodedBytes)} dari ${formatBytes(detail.requestSize)} terbaca setelah dekompresi. Kecepatan diperbarui setelah file selesai.${downloadByteBasis === 'decoded-body' ? ' Mode throughput aplikasi.' : ''}`;
   $('graph-status').textContent = `${formatBytes(detail.decodedBytes)} payload terbaca setelah dekompresi · file ${detail.requests}`;
 }, listenerOptions);
-controller.addEventListener('info', ({ detail }) => {
-  $('provider-value').textContent = detail.client.isp || 'Tidak tersedia';
+function renderConnectionInfo(detail) {
+  $('provider-value').textContent = detail.client.isp || ({
+    'not-configured': 'Deteksi belum dikonfigurasi',
+    'no-public-ip': 'IP publik tidak terdeteksi',
+  }[detail.client.lookupStatus] || 'Tidak tersedia');
+  $('provider-meta').textContent = [detail.client.asn, detail.client.country].filter(Boolean).join(' · ');
   $('ip-value').textContent = detail.client.ip || 'Tidak terdeteksi';
   const local = detail.server.platform === 'local';
-  $('server-value').textContent = local ? 'Server lokal · development' : `${detail.server.name}${detail.server.region ? ` · ${detail.server.region}` : ''}`;
+  $('server-value').textContent = local ? 'Server lokal · development' : detail.server.platform === 'unknown' ? 'Tidak terdeteksi' : `${detail.server.name}${detail.server.region ? ` · ${detail.server.region}` : ''}`;
   $('server-value').title = 'Ping dan upload menuju server ini. Download memakai file statis yang dapat dilayani dari edge CDN berbeda.';
-  if (local) infoNotes.push('Tes lokal mengukur jalur ke server development; deploy ke Vercel untuk menguji melalui internet.');
+}
+function renderConnectionStatus(message) {
+  for (const id of ['provider-value', 'ip-value', 'server-value']) $(id).textContent = message;
+  $('provider-meta').textContent = '';
+}
+const connectionPreview = createConnectionPreview({
+  load: fetchConnectionInfo,
+  onLoading: () => renderConnectionStatus('Memeriksa…'),
+  onInfo: renderConnectionInfo,
+  onError: () => renderConnectionStatus('Tidak tersedia'),
+});
+function refreshConnectionPreview() {
+  if (lifetime.signal.aborted || controller.running || startPending) return;
+  if (navigator.onLine === false) {
+    void connectionPreview.cancel();
+    renderConnectionStatus('Perangkat offline');
+    return;
+  }
+  void connectionPreview.refresh();
+}
+controller.addEventListener('info', ({ detail }) => {
+  if (navigator.onLine !== false) renderConnectionInfo(detail);
+  if (detail.server.platform === 'local') infoNotes.push('Tes lokal mengukur jalur ke server development; deploy ke Vercel untuk menguji melalui internet.');
 }, listenerOptions);
 controller.addEventListener('warning', ({ detail }) => { infoNotes.push(detail.message); }, listenerOptions);
 controller.addEventListener('metric', ({ detail }) => {
@@ -443,8 +474,15 @@ $('clear-history').addEventListener('click', () => {
   renderHistory(state);
   showToast(state.warning || 'Riwayat pengujian dihapus.');
 }, listenerOptions);
-window.addEventListener('online', setConnectionStatus, listenerOptions);
-window.addEventListener('offline', setConnectionStatus, listenerOptions);
+window.addEventListener('online', () => {
+  setConnectionStatus();
+  refreshConnectionPreview();
+}, listenerOptions);
+window.addEventListener('offline', () => {
+  void connectionPreview.cancel();
+  renderConnectionStatus('Perangkat offline');
+  setConnectionStatus();
+}, listenerOptions);
 window.addEventListener('storage', event => {
   if (event.key === HISTORY_KEY || event.key === null) renderHistory(loadHistory());
 }, listenerOptions);
@@ -452,11 +490,16 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && controller.running) controller.cancel('Tab menjadi tidak aktif. Ulangi pengujian di tab aktif agar waktu pengukuran konsisten.');
 }, listenerOptions);
 window.addEventListener('pagehide', event => {
+  void connectionPreview.cancel();
   controller.cancel('Halaman ditutup.');
   clearTimeout(toastTimer);
   if (!event.persisted) {
     gauge.destroy(); graph.destroy(); lifetime.abort();
   }
+}, listenerOptions);
+
+window.addEventListener('pageshow', event => {
+  if (event.persisted) { setConnectionStatus(); refreshConnectionPreview(); }
 }, listenerOptions);
 
 const updateNav = () => {
@@ -471,3 +514,4 @@ window.addEventListener('hashchange', updateNav, listenerOptions);
 renderHistory(loadHistory());
 setConnectionStatus();
 updateNav();
+refreshConnectionPreview();

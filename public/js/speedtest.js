@@ -31,10 +31,21 @@ function cleanInfo(data) {
       region: text(data.server.region, 32),
       platform: data.server.platform === 'vercel' ? 'vercel' : data.server.platform === 'local' ? 'local' : 'unknown',
     },
-    client: { ip: text(data.client?.ip, 64), isp: text(data.client?.isp, 100) },
+    client: {
+      ip: text(data.client?.ip, 64), isp: text(data.client?.isp, 160),
+      asn: typeof data.client?.asn === 'string' && /^AS[0-9]{1,10}$/.test(data.client.asn) ? data.client.asn : null,
+      country: text(data.client?.country, 80),
+      lookupStatus: ['ok', 'not-configured', 'no-public-ip', 'unavailable'].includes(data.client?.lookupStatus)
+        ? data.client.lookupStatus : 'unavailable',
+    },
     limits: { uploadMaxBytes: Number.isSafeInteger(data.limits?.uploadMaxBytes) && data.limits.uploadMaxBytes > 0
       ? Math.min(data.limits.uploadMaxBytes, UPLOAD_MAX_BYTES) : UPLOAD_MAX_BYTES },
   };
+}
+
+// Shared validation and request timeout for the idle preview and the test itself.
+export async function fetchConnectionInfo({ signal, timeoutMs = 6000 } = {}) {
+  return cleanInfo(await fetchJSON('/api/info', { signal, timeoutMs }));
 }
 
 export class SpeedtestController extends EventTarget {
@@ -87,7 +98,7 @@ export class SpeedtestController extends EventTarget {
         client: { ip: null, isp: null }, limits: { uploadMaxBytes: UPLOAD_MAX_BYTES },
       };
       try {
-        info = cleanInfo(await fetchJSON('/api/info', { signal, timeoutMs: this.options.infoTimeoutMs ?? 6000 }));
+        info = await fetchConnectionInfo({ signal, timeoutMs: this.options.infoTimeoutMs ?? 6000 });
       } catch (error) {
         throwIfAborted(signal);
         warn(`Informasi koneksi tidak tersedia: ${error.message}`);

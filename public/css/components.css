@@ -159,3 +159,7 @@ td button:hover { background: #223329; }
 .profile-control { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin: .7rem 0; font-size: .8rem; }
 .profile-control select { min-width: 0; max-width: 100%; padding: .55rem .6rem; border-radius: .45rem; color: inherit; background: #15201d; border: 1px solid #40564b; font: inherit; }
 .profile-control select:focus-visible { outline: 2px solid #a6dbb6; outline-offset: 2px; }
+
+.connection-item .provider-meta { font-size: 10px; color: var(--quiet); margin-top: 2px; }
+.provider-meta:empty { display: none; }
+.gauge-footnote a, .about-bottom-note a { color: var(--green); text-decoration: underline; }
