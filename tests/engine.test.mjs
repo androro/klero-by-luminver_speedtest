@@ -5,6 +5,10 @@ import { deflateRawSync } from 'node:zlib';
 import { measureDownload } from '../public/js/download.js';
 import { measureUpload, createUploadPayload } from '../public/js/upload.js';
 
+// Keep the legacy integrity fixtures serial; parallel scheduling is tested separately.
+const serialTransfers = { warmup: false, initialConcurrency: 1, maxConcurrency: 1, adaptive: false };
+
+
 // Controlled byte streams and clocks below are unit-test fixtures only. The
 // application contains no fixture rates, simulated transfers or result values.
 function clockFor(context) {
@@ -42,7 +46,7 @@ function streamResponse(clock, { bytes = 1_000_000, durationMs = 1_000, chunks =
   };
 }
 
-test('download aggregate is actual bytes divided by summed full request durations', async (context) => {
+test('single-worker download uses the full shared wall-clock interval including response headers', async (context) => {
   const clock = clockFor(context);
   const requests = [];
   const resources = [];
@@ -59,13 +63,13 @@ test('download aggregate is actual bytes divided by summed full request duration
     return resource.response;
   });
   const controller = new AbortController();
-  const result = await measureDownload({
+  const result = await measureDownload({ ...serialTransfers,
     signal: controller.signal, maxRequests: 2, maxBytes: 6_000_000,
     targetMs: 20_000, onSample: sample => samples.push(sample),
   });
   assert.equal(result.bytes, 6_000_000);
   assert.equal(result.durationMs, 3_000);
-  assert.equal(result.value, 16, '8 and20 Mbps requests are weighted by their1s and2s durations');
+  assert.equal(result.value, 16, 'the two serial transfers share a 3-second phase interval');
   assert.equal(result.requests, 2);
   assert.equal(result.streaming, true);
   assert.equal(result.shortMeasurement, false);
@@ -90,11 +94,30 @@ test('download fallback still starts its clock before headers and labels streami
       async arrayBuffer() { clock.advance(400); return new ArrayBuffer(1_000_000); },
     };
   });
-  const result = await measureDownload({ maxBytes: 1_000_000, onSample: sample => samples.push(sample) });
+  const result = await measureDownload({ ...serialTransfers, maxBytes: 1_000_000, onSample: sample => samples.push(sample) });
   assert.equal(result.durationMs, 500);
   assert.equal(result.value, 16);
   assert.equal(result.streaming, false);
   assert.equal(samples.length, 1, 'no pretend continuous progress in the arrayBuffer fallback');
+});
+
+test('the final download sample reports completed requests even when the last chunk and EOF share a clock tick', async context => {
+  const clock = clockFor(context);
+  const samples = [];
+  context.mock.method(globalThis, 'fetch', async () => streamResponse(clock, {
+    bytes: 1_000_000, durationMs: 1000, chunks: 1,
+  }).response);
+  const result = await measureDownload({
+    ...serialTransfers, maxBytes: 1_000_000, maxRequests: 1,
+    onSample: sample => samples.push(sample),
+  });
+  assert.ok(samples.some(sample => sample.activeRequests === 1));
+  const final = samples.at(-1);
+  assert.equal(final.activeRequests, 0);
+  assert.equal(final.requests, 1);
+  assert.equal(final.bytes, result.bytes);
+  assert.equal(final.durationMs, result.durationMs);
+  assert.equal(final.averageMbps, result.value);
 });
 
 test('non-binary download responses fail visibly and cancel their bodies', async (context) => {
@@ -110,7 +133,7 @@ test('non-binary download responses fail visibly and cancel their bodies', async
     [{ 'Content-Type': 'text/html' }, 'INVALID_PAYLOAD'],
   ]) {
     fixture = { headers };
-    await assert.rejects(measureDownload({ maxBytes: 1_000_000 }), error => error.code === code);
+    await assert.rejects(measureDownload({ ...serialTransfers, maxBytes: 1_000_000 }), error => error.code === code);
     assert.equal(inspection.cancelled, 1);
   }
 });
@@ -125,10 +148,10 @@ test('truncated and oversized payload bytes cannot become a completed download r
     return resource.response;
   });
   fixture = { bytes: 999_999 };
-  await assert.rejects(measureDownload({ maxBytes: 1_000_000 }), error => error.code === 'INCOMPLETE_DOWNLOAD');
+  await assert.rejects(measureDownload({ ...serialTransfers, maxBytes: 1_000_000 }), error => error.code === 'INCOMPLETE_DOWNLOAD');
   assert.equal(inspection.released, 1);
   fixture = { bytes: 1_000_001 };
-  await assert.rejects(measureDownload({ maxBytes: 1_000_000 }), error => error.code === 'INVALID_PAYLOAD');
+  await assert.rejects(measureDownload({ ...serialTransfers, maxBytes: 1_000_000 }), error => error.code === 'INVALID_PAYLOAD');
   assert.equal(inspection.cancelled, 1);
   assert.equal(inspection.released, 1);
 });
@@ -142,7 +165,8 @@ test('aborting while waiting for download headers aborts the fetch and prevents 
     return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
   });
   const parent = new AbortController();
-  const pending = measureDownload({ signal: parent.signal });
+  const pending = measureDownload({ ...serialTransfers, signal: parent.signal });
+  await new Promise(resolve => setImmediate(resolve)); // Wait for the in-flight fetch, not merely its reservation.
   parent.abort(new DOMException('cancelled by test', 'AbortError'));
   await assert.rejects(pending, error => error.name === 'AbortError');
   assert.equal(requestSignal.aborted, true);
@@ -175,7 +199,7 @@ test('aborting during a download stream cancels and releases its reader', async 
     };
   });
   const parent = new AbortController();
-  const pending = measureDownload({ signal: parent.signal });
+  const pending = measureDownload({ ...serialTransfers, signal: parent.signal });
   await reading;
   parent.abort(new DOMException('cancelled by test', 'AbortError'));
   await assert.rejects(pending, error => error.name === 'AbortError');
@@ -185,11 +209,50 @@ test('aborting during a download stream cancels and releases its reader', async 
   assert.equal(getEventListeners(parent.signal, 'abort').length, 0);
 });
 
+test('a queued download chunk returned after cancellation cannot publish progress or speed', async context => {
+  let beganRead;
+  let deliverQueuedChunk;
+  const reading = new Promise(resolve => { beganRead = resolve; });
+  let cancelled = 0;
+  let released = 0;
+  const progress = [];
+  const samples = [];
+  context.mock.method(globalThis, 'fetch', async () => ({
+    ok: true, status: 200, headers: new Headers({ 'Content-Type': 'application/octet-stream' }),
+    body: { getReader() { return {
+      read() {
+        beganRead();
+        // The stream has already queued a chunk; it can resolve in the same
+        // turn as an abort instead of rejecting read() itself.
+        return new Promise(resolve => {
+          deliverQueuedChunk = () => resolve({ done: false, value: new Uint8Array(250_000) });
+        });
+      },
+      async cancel() { cancelled += 1; },
+      releaseLock() { released += 1; },
+    }; } },
+  }));
+  const parent = new AbortController();
+  const pending = measureDownload({
+    ...serialTransfers, signal: parent.signal, maxBytes: 1_000_000,
+    onProgress: item => progress.push(item), onSample: item => samples.push(item),
+  });
+  await reading;
+  parent.abort(new DOMException('Cancel before reading a queued chunk.', 'AbortError'));
+  deliverQueuedChunk();
+  await assert.rejects(pending, error => error.name === 'AbortError');
+  assert.equal(progress.length, 0);
+  assert.equal(samples.length, 0);
+  assert.equal(cancelled, 1);
+  assert.equal(released, 1);
+  assert.equal(getEventListeners(parent.signal, 'abort').length, 0);
+});
+
 test('download request timeouts reject rather than leaving an unresolved fetch', async (context) => {
   context.mock.method(globalThis, 'fetch', (_url, { signal }) => new Promise((_, reject) => {
     signal.addEventListener('abort', () => reject(signal.reason), { once: true });
   }));
-  await assert.rejects(measureDownload({ timeoutMs: 15 }), error => error.code === 'TIMEOUT');
+  await assert.rejects(measureDownload({ ...serialTransfers, timeoutMs: 15 }), error => error.code === 'TIMEOUT');
 });
 
 test('upload aggregate uses acknowledged bytes and includes each response acknowledgement', async (context) => {
@@ -209,7 +272,7 @@ test('upload aggregate uses acknowledged bytes and includes each response acknow
       },
     };
   });
-  const result = await measureUpload({
+  const result = await measureUpload({ ...serialTransfers,
     payload: new Blob([new Uint8Array(4_000_000)]), maxBytes: 450_000,
     maxRequests: 2, onSample: sample => samples.push(sample),
   });
@@ -243,7 +306,7 @@ test('upload emits no progress until the server acknowledges its received byte c
       },
     };
   });
-  const pending = measureUpload({
+  const pending = measureUpload({ ...serialTransfers,
     payload: new Blob([new Uint8Array(250_000)]), maxBytes: 250_000,
     onSample: sample => samples.push(sample),
   });
@@ -268,7 +331,7 @@ test('upload byte mismatches and malformed acknowledgements fail without a sampl
     ['not JSON', 'INVALID_RESPONSE'],
   ]) {
     acknowledgement = text;
-    await assert.rejects(measureUpload({
+    await assert.rejects(measureUpload({ ...serialTransfers,
       payload: new Blob([new Uint8Array(250_000)]), maxBytes: 250_000,
       onSample: sample => samples.push(sample),
     }), error => error.code === code);
@@ -283,7 +346,8 @@ test('upload cancellation reaches the in-flight fetch and stops the transfer loo
     return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
   });
   const parent = new AbortController();
-  const pending = measureUpload({ payload: new Blob([new Uint8Array(250_000)]), signal: parent.signal });
+  const pending = measureUpload({ ...serialTransfers, payload: new Blob([new Uint8Array(250_000)]), signal: parent.signal });
+  await new Promise(resolve => setImmediate(resolve));
   parent.abort(new DOMException('cancelled by test', 'AbortError'));
   await assert.rejects(pending, error => error.name === 'AbortError');
   assert.equal(requests, 1);

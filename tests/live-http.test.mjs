@@ -4,8 +4,12 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { createDevServer } from '../scripts/dev.mjs';
 import { SpeedtestController, PHASES } from '../public/js/speedtest.js';
+import { validateResult } from '../public/js/results.js';
 import pingHandler from '../api/ping.js';
 import infoHandler from '../api/info.js';
+
+const serialTransfers = { warmup: false, initialConcurrency: 1, maxConcurrency: 1, adaptive: false };
+
 
 // Real native Fetch, performance.now(), TCP/HTTP and ReadableStream integration.
 // These are loopback functional tests, not browser or ISP-speed certification.
@@ -52,8 +56,8 @@ test('real HTTP controller completes ping, jitter, streamed download and acknowl
   try {
     const controller = new SpeedtestController({
       ping: { sampleCount: 3, intervalMs: 0 },
-      download: { maxBytes: 16_000_000, targetMs: 30_000 },
-      upload: { maxBytes: 1_250_000, targetMs: 30_000 },
+      download: { ...serialTransfers, maxBytes: 16_000_000, targetMs: 30_000 },
+      upload: { ...serialTransfers, maxBytes: 1_250_000, targetMs: 30_000 },
     });
     const states = [];
     const pingSamples = [];
@@ -69,6 +73,7 @@ test('real HTTP controller completes ping, jitter, streamed download and acknowl
     const pending = controller.start();
     await assert.rejects(controller.start(), error => error.code === 'BUSY');
     const result = await pending;
+    assert.ok(validateResult(result), 'real phase diagnostics must survive history validation');
 
     assert.deepEqual(states, PHASES);
     assert.equal(controller.running, false);
@@ -96,7 +101,11 @@ test('real HTTP controller completes ping, jitter, streamed download and acknowl
     assert.ok(receivedUploads.every(bytes => bytes > 0 && bytes <= 4_000_000));
     for (const phase of ['download', 'upload']) {
       const detail = result.details[phase];
-      assert.equal(detail.durationMs, detail.transfers.reduce((sum, item) => sum + item.durationMs, 0));
+      assert.equal(detail.timingBasis, 'phase-wall-clock');
+      assert.ok(Math.abs(detail.durationMs - Math.max(...detail.transfers.map(item => item.endMs))) < 1e-6);
+      const summedRequestTime = detail.transfers.reduce((sum, item) => sum + item.durationMs, 0);
+      assert.ok(Math.abs(detail.requestDurationSumMs - summedRequestTime) < 1e-6);
+      assert.ok(detail.durationMs >= summedRequestTime - 1e-6, 'serial phase time includes gaps between requests');
       assert.equal(detail.bytes, detail.transfers.reduce((sum, item) => sum + item.bytes, 0));
       checkThroughput(result[phase], detail.bytes, detail.durationMs);
       assert.ok(transferSamples.some(sample => sample.phase === phase && sample.bytes > 0 && sample.mbps > 0));
@@ -169,7 +178,7 @@ test('cancelling a real streamed HTTP transfer closes the connection and schedul
   const base = await listen(server);
   globalThis.fetch = absoluteFetch(base, calls);
   try {
-    const controller = new SpeedtestController({ ping: { sampleCount: 3, intervalMs: 0 } });
+    const controller = new SpeedtestController({ ping: { sampleCount: 3, intervalMs: 0 }, download: { ...serialTransfers } });
     let cancellationRequested = false;
     controller.addEventListener('sample', event => {
       if (event.detail.phase === 'download' && !cancellationRequested) {
@@ -205,7 +214,7 @@ test('a real download timeout is reported as failure and closes its HTTP stream'
   try {
     const controller = new SpeedtestController({
       ping: { sampleCount: 3, intervalMs: 0 },
-      download: { timeoutMs: 70 },
+      download: { ...serialTransfers, timeoutMs: 70 },
     });
     let failed;
     let completed = false;

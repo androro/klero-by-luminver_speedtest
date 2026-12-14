@@ -5,6 +5,11 @@ import { abortError, calculateJitter, fetchJSON, TestError, throwIfAborted } fro
 
 export const PHASES = Object.freeze(['initializing', 'ping', 'jitter', 'download', 'upload', 'finalizing', 'completed']);
 
+export const TEST_PROFILE = Object.freeze({
+  download: Object.freeze({ targetMs: 12_000, maxBytes: 256_000_000, maxRequests: 64, initialConcurrency: 2, maxConcurrency: 8, adaptive: true, warmup: true }),
+  upload: Object.freeze({ targetMs: 10_000, maxBytes: 256_000_000, maxRequests: 80, initialConcurrency: 2, maxConcurrency: 8, adaptive: true, warmup: true }),
+});
+
 function cleanInfo(data) {
   if (!data || data.status !== 'ok' || !data.server) throw new TestError('Informasi server tidak valid.', 'INVALID_RESPONSE');
   const text = (value, max) => typeof value === 'string' ? value.slice(0, max) : null;
@@ -100,11 +105,30 @@ export class SpeedtestController extends EventTarget {
         this.emit('sample', { phase, time, ...data });
         this.emit('metric', { name: phase, value: data.averageMbps, details: { ...data, provisional: true } });
       };
+      const throughputWarmup = (phase, data) => {
+        throwIfAborted(signal);
+        this.emit('throughputwarmup', { phase, ...data });
+      };
+      const concurrencyChange = (phase, data) => {
+        throwIfAborted(signal);
+        this.emit('concurrencychange', { phase, ...data });
+      };
+      const durationNote = (phase, measurement) => {
+        if (measurement.shortMeasurement) {
+          warn(`Durasi ${phase} kurang dari 3 detik; hasil singkat lebih sensitif terhadap overhead. Buka rincian transfer untuk melihat durasi dan alasan pengukuran berhenti.`);
+        } else if (measurement.stopReason === 'data-budget') {
+          warn(`Batas payload ${phase} tercapai. Hasil memakai durasi transfer aktual yang tercantum pada rincian, bukan asumsi durasi target.`);
+        } else if (measurement.stopReason === 'request-budget') {
+          warn(`Batas jumlah request ${phase} tercapai. Hasil memakai durasi transfer aktual.`);
+        }
+      };
 
       this.transition('download', 25);
       const download = await measureDownload({
-        ...this.options.download, signal,
+        ...TEST_PROFILE.download, ...this.options.download, signal,
         onSample: data => sample('download', data),
+        onWarmup: data => throughputWarmup('download', data),
+        onConcurrencyChange: data => concurrencyChange('download', data),
         onProgress: data => {
           throwIfAborted(signal);
           this.emit('downloadprogress', data);
@@ -114,15 +138,17 @@ export class SpeedtestController extends EventTarget {
       if (!download.streaming) warn('Browser memakai pembacaan download penuh; grafik diperbarui setelah tiap file selesai.');
       if (download.compressionDetected) warn('CDN mengompresi payload download; titik kecepatan untuk file terkompresi diperbarui setelah file selesai.');
       if (download.byteBasis === 'decoded-body') warn('Ukuran body terkompresi tidak tersedia untuk sebagian request. Seluruh hasil download memakai payload setelah dekompresi (throughput aplikasi), sehingga tidak menunjukkan jumlah byte yang dikirim melalui jaringan.');
-      if (download.shortMeasurement) warn('Durasi download kurang dari 3 detik karena batas transfer tercapai; hasil singkat lebih sensitif terhadap overhead.');
+      durationNote('download', download);
 
       this.transition('upload', 60);
       const upload = await measureUpload({
-        ...this.options.upload, signal, payload, maxRequestBytes: info.limits.uploadMaxBytes,
+        ...TEST_PROFILE.upload, ...this.options.upload, signal, payload, maxRequestBytes: info.limits.uploadMaxBytes,
         onSample: data => sample('upload', data),
+        onWarmup: data => throughputWarmup('upload', data),
+        onConcurrencyChange: data => concurrencyChange('upload', data),
       });
       this.emit('metric', { name: 'upload', value: upload.value, details: upload });
-      if (upload.shortMeasurement) warn('Durasi upload kurang dari 3 detik karena batas transfer tercapai; hasil singkat lebih sensitif terhadap overhead.');
+      durationNote('upload', upload);
 
       this.transition('finalizing', 95);
       throwIfAborted(signal);
@@ -134,7 +160,7 @@ export class SpeedtestController extends EventTarget {
         details: {
           download, upload, pingSamples: ping.samples,
           elapsedMs: performance.now() - session.started, warmupDiscarded: true,
-          method: 'http-rtt-and-sequential-http-throughput-v2',
+          method: 'http-rtt-and-adaptive-parallel-http-v3',
         },
         notes,
       };

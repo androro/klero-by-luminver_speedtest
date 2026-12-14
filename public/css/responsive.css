@@ -65,6 +65,11 @@
   .connection-item-icon { margin-top: 3px; }
   .result-summary { flex-direction: column; align-items: stretch; padding: 20px; }
   .summary-actions { justify-content: flex-start; padding-left: 48px; }
+  .diagnostics-panel > summary { padding: 17px 18px; }
+  .diagnostics-panel > summary span { display: block; margin: 4px 0 0 17px; }
+  .diagnostics-content { padding: 17px 18px; }
+  .diagnostics-phases { grid-template-columns: 1fr; gap: 12px; }
+  .diagnostics-table-heading { flex-wrap: wrap; }
   .measurement-note { margin-top: 18px; font-size: 10px; }
   .history-section { padding-top: 43px; }
   .section-heading h2 { font-size: 22px; }

@@ -108,6 +108,8 @@ test('upload acknowledges actual binary bytes including the inclusive 4 MB limit
     const result = await response.json();
     assert.equal(result.status, 'ok');
     assert.equal(result.receivedBytes, length);
+    assert.ok(Number.isFinite(result.readDurationMs) && result.readDurationMs >= 0,
+      'handler read time is a diagnostic, never the client throughput clock');
     assert.equal(result.body, undefined, 'upload contents must never be echoed');
   }
 });
@@ -288,4 +290,27 @@ test('private and documentation addresses are not presented as public IPs', () =
   ]) assert.equal(isPublicAddress(address), false, address);
   assert.equal(isPublicAddress('1.1.1.1'), true);
   assert.equal(isPublicAddress('2606:4700:4700::1111'), true);
+});
+
+test('the upload burst guard allows one parallel test yet still rejects sustained repeated work', async () => {
+  let successes = 0;
+  let rejected;
+  for (let index = 0; index < 190; index += 1) {
+    const response = await fetch(base + '/api/upload?rate-check=' + index, {
+      method: 'POST', headers: { 'Content-Type': 'application/octet-stream' },
+      body: new Uint8Array([index % 256]),
+    });
+    const body = await response.json();
+    if (response.status === 429) {
+      rejected = response;
+      assert.equal(body.error, 'RATE_LIMITED');
+      break;
+    }
+    assert.equal(response.status, 200);
+    assert.equal(body.receivedBytes, 1);
+    successes += 1;
+  }
+  assert.ok(successes >= 80, 'a fresh full phase needs room for its 80-request total cap');
+  assert.ok(rejected, 'a per-instance upload limit remains mandatory');
+  assert.ok(Number(rejected.headers.get('retry-after')) > 0);
 });

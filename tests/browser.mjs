@@ -46,6 +46,8 @@ try {
   await page.goto(origin);
   await page.waitForFunction(() => document.getElementById('connection-status').textContent === 'Perangkat online');
   assert.equal(await page.locator('#download-value').textContent(), '—');
+  assert.equal(await page.locator('#test-data-budget').textContent(), '512 MB');
+  assert.equal(await page.locator('#result-diagnostics').isVisible(), false);
   assert.equal(testRequests.length, 0);
   check('Idle UI shows no invented measurements and makes no measurement requests');
 
@@ -71,16 +73,33 @@ try {
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('lumin-speedtest:history:v1')));
   assert.equal(stored.length, 1);
   const result = stored[0];
+  assert.equal(result.details.method, 'http-rtt-and-adaptive-parallel-http-v3');
   for (const key of ['download', 'upload', 'ping', 'jitter']) assert.ok(Number.isFinite(result[key]) && result[key] >= 0);
   for (const phase of ['download', 'upload']) {
     const detail = result.details[phase];
     assert.ok(detail.bytes > 0 && detail.durationMs > 0);
     assert.ok(Math.abs(result[phase] - detail.bytes * 8 / (detail.durationMs * 1000)) < 1e-8);
+    assert.equal(detail.timingBasis, 'phase-wall-clock');
+    assert.ok(detail.concurrencyPeak >= 2 && detail.concurrencyPeak <= 8);
+    assert.equal(detail.warmup.excluded, true);
+    assert.equal(detail.warmup.requests, 1);
+    assert.ok(detail.warmup.bytes > 0 && detail.warmup.durationMs > 0);
+    assert.ok(detail.totalTransferredBytes <= 256_000_000);
+    assert.equal(detail.totalTransferredBytes, (phase === 'download' ? detail.decodedBytes : detail.bytes) + detail.warmup.bytes);
+    assert.ok(Math.abs(detail.durationMs - Math.max(...detail.transfers.map(item => item.endMs))) < 1e-6);
+    assert.ok(detail.requestDurationSumMs > detail.durationMs, 'real browser requests must overlap');
   }
   assert.equal(result.details.pingSamples.length, 9);
   assert.equal(result.server.platform, 'local');
   report.result = { ...result, note: 'Local-loopback transfer evidence, not internet capacity.' };
   check('Complete real HTTP browser test, server-confirmed upload, persisted result, no console/network errors');
+
+  await page.locator('#result-diagnostics > summary').click();
+  const expectedRows = ['download', 'upload'].reduce((count, phase) =>
+    count + result.details[phase].requests + result.details[phase].warmup.requests, 0);
+  assert.equal(await page.locator('#diagnostics-body tr').count(), expectedRows);
+  assert.equal(await page.locator('#diagnostics-body tr.is-warmup').count(), 2);
+  check('Request diagnostics separate warm-up and measured transfers');
 
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -90,7 +109,15 @@ try {
   await page.click('#copy-result');
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   assert.ok(copied.includes('Lumin Speedtest') && copied.includes('Jitter HTTP'));
+  assert.ok(copied.includes('interval bersama') && copied.includes('Pemanasan:'));
   check('Copy completed result');
+  await page.click('#copy-diagnostics');
+  const diagnosticCopy = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
+  assert.equal(diagnosticCopy.details.method, result.details.method);
+  assert.equal(diagnosticCopy.details.download.transfers.length, result.details.download.requests);
+  assert.equal(diagnosticCopy.client, undefined);
+  assert.ok(diagnosticCopy.details.download.transfers.every(item => item.url === undefined && item.payload === undefined));
+  check('Copy bounded request diagnostics without IP, URLs, or upload contents');
   await page.reload();
   await page.waitForSelector('#history-table:not([hidden])');
   assert.equal(await page.locator('#history-body tr').count(), 1);
@@ -106,7 +133,9 @@ try {
     await held;
     await route.continue().catch(() => {});
   });
+  const downloadStarted = page.waitForRequest(request => /\/assets\/payloads\/\d+mb\.bin$/.test(new URL(request.url()).pathname));
   await page.click('#start-test');
+  await downloadStarted;
   await page.waitForFunction(() => document.getElementById('phase-label').textContent === 'Download');
   await page.click('#cancel-test');
   await page.waitForFunction(() => document.getElementById('phase-label').textContent === 'Dibatalkan');

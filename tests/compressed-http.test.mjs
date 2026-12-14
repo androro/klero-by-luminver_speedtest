@@ -6,6 +6,10 @@ import { createServer } from 'node:http';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { measureDownload } from '../public/js/download.js';
 
+// Keep the legacy integrity fixtures serial; parallel scheduling is tested separately.
+const serialTransfers = { warmup: false, initialConcurrency: 1, maxConcurrency: 1, adaptive: false };
+
+
 // Real HTTP bodies are compressed by this fixture server and decoded by native
 // Fetch. Only the optional Resource Timing API is unavailable in these tests,
 // exercising the Content-Length and explicitly labelled decoded-body branches.
@@ -62,7 +66,10 @@ function checkThroughput(result) {
   assert.ok(result.durationMs > 0);
   assert.ok(Math.abs(result.value - expected) <= expected * 1e-12);
   assert.equal(result.bytes, result.transfers.reduce((total, transfer) => total + transfer.bytes, 0));
-  assert.equal(result.durationMs, result.transfers.reduce((total, transfer) => total + transfer.durationMs, 0));
+  assert.equal(result.timingBasis, 'phase-wall-clock');
+  const lastEnd = Math.max(...result.transfers.map(transfer => transfer.endMs));
+  assert.ok(Math.abs(result.durationMs - lastEnd) < 1e-6, 'duration ends with the last measured response, before metadata lookup');
+  assert.ok(result.durationMs >= result.transfers.reduce((total, transfer) => total + transfer.durationMs, 0) - 1e-6, 'serial wall time also includes gaps between requests');
 }
 
 for (const encoding of ['gzip', 'br']) {
@@ -78,7 +85,7 @@ for (const encoding of ['gzip', 'br']) {
     const base = await listen(server);
     useNativeFetch(base, calls);
     try {
-      const result = await measureDownload({
+      const result = await measureDownload({ ...serialTransfers,
         maxBytes: payload.length,
         maxRequests: 3,
         targetMs: 30_000,
@@ -126,7 +133,7 @@ test('real gzip payload larger after compression is accepted without overrunning
   const base = await listen(server);
   useNativeFetch(base, calls);
   try {
-    const result = await measureDownload({ maxBytes: payload.length, targetMs: 30_000 });
+    const result = await measureDownload({ ...serialTransfers, maxBytes: payload.length, targetMs: 30_000 });
     assert.equal(result.bytes, body.length);
     assert.equal(result.encodedBytes, body.length);
     assert.equal(result.decodedBytes, payload.length);
@@ -157,7 +164,7 @@ test('real chunked compressed response without size metadata rebases the whole d
   const base = await listen(server);
   useNativeFetch(base, calls);
   try {
-    const result = await measureDownload({
+    const result = await measureDownload({ ...serialTransfers,
       maxBytes: 6_000_000,
       targetMs: 30_000,
       onSample: sample => samples.push(sample),
@@ -195,6 +202,52 @@ async function assertClosed(closed) {
   } finally { clearTimeout(timeout); }
 }
 
+test('parallel compressed HTTP transfers retain one byte basis when one response lacks encoded-size metadata', async context => {
+  withoutResourceTiming(context);
+  const firstBody = encode(Buffer.alloc(1_000_000, 0xa5), 'gzip');
+  const secondBody = encode(Buffer.alloc(5_000_000, 0x5a), 'br');
+  let active = 0;
+  let peak = 0;
+  const server = createServer((req, res) => {
+    const pathname = new URL(req.url, 'http://localhost').pathname;
+    const first = pathname.endsWith('/1mb.bin');
+    const body = first ? firstBody : secondBody;
+    active += 1;
+    peak = Math.max(peak, active);
+    const timer = setTimeout(() => sendCompressed(res, body, first ? 'gzip' : 'br', first), 120);
+    res.once('close', () => { active -= 1; clearTimeout(timer); });
+  });
+  const calls = [];
+  const samples = [];
+  const base = await listen(server);
+  useNativeFetch(base, calls);
+  try {
+    const result = await measureDownload({
+      warmup: false, initialConcurrency: 2, maxConcurrency: 2, adaptive: false,
+      maxBytes: 6_000_000, maxRequests: 2, targetMs: 30_000,
+      onSample: sample => samples.push(sample),
+    });
+    assert.equal(peak, 2);
+    assert.equal(result.concurrencyPeak, 2);
+    assert.equal(calls.length, 2);
+    assert.equal(result.bytes, 6_000_000);
+    assert.equal(result.decodedBytes, 6_000_000);
+    assert.equal(result.encodedBytes, null);
+    assert.equal(result.byteBasis, 'decoded-body');
+    assert.deepEqual(result.transfers.map(item => item.bytes), [1_000_000, 5_000_000]);
+    assert.deepEqual(result.transfers.map(item => item.encodedBytes), [firstBody.length, null]);
+    assert.equal(samples.filter(sample => sample.resetPhase).length, 1);
+    assert.equal(samples.at(-1).byteBasis, 'decoded-body');
+    assert.equal(samples.at(-1).averageMbps, result.value);
+    assert.ok(result.requestDurationSumMs > result.durationMs * 1.5, 'compressed bodies still overlap on a shared clock');
+    assert.ok(Math.abs(result.durationMs - Math.max(...result.transfers.map(item => item.endMs))) < 1e-6);
+    assert.equal(result.value, result.bytes * 8 / (result.durationMs * 1000));
+  } finally {
+    globalThis.fetch = nativeFetch;
+    await stop(server);
+  }
+});
+
 test('cancelling a real compressed stream closes its socket and leaves no later requests or speed samples', async context => {
   withoutResourceTiming(context);
   const payload = await readFile(new URL('../public/assets/payloads/1mb.bin', import.meta.url));
@@ -231,7 +284,7 @@ test('cancelling a real compressed stream closes its socket and leaves no later 
   const controller = new AbortController();
   let cancellationRequested = false;
   try {
-    await assert.rejects(measureDownload({
+    await assert.rejects(measureDownload({ ...serialTransfers,
       signal: controller.signal,
       targetMs: 30_000,
       onSample: sample => samples.push(sample),

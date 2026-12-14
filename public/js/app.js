@@ -1,7 +1,7 @@
-import { SpeedtestController } from './speedtest.js';
+import { SpeedtestController, TEST_PROFILE } from './speedtest.js';
 import { Gauge } from './gauge.js';
 import { LiveGraph } from './graph.js';
-import { clearHistory, copyResult, HISTORY_KEY, loadHistory, saveResult } from './results.js';
+import { clearHistory, copyDiagnostics, copyResult, HISTORY_KEY, loadHistory, PARALLEL_METHOD, saveResult } from './results.js';
 import { formatBytes, formatDate, formatNumber } from './utils.js';
 
 const $ = id => document.getElementById(id);
@@ -15,8 +15,8 @@ const phases = {
   initializing: ['Initialize', 'Menyiapkan pengujian.', 'Memeriksa endpoint dan menyiapkan payload acak.'],
   ping: ['Ping', 'Mengukur waktu respons.', 'Satu warm-up, lalu 9 sampel RTT HTTP.'],
   jitter: ['Jitter', 'Menghitung variasi RTT.', 'Rata-rata selisih absolut antara sampel berurutan.'],
-  download: ['Download', 'Mengukur download.', 'Membaca byte payload dari koneksi HTTP secara langsung.'],
-  upload: ['Upload', 'Mengukur upload.', 'Nilai berubah setelah server mengonfirmasi tiap request.'],
+  download: ['Download', 'Mengukur download.', 'Membaca byte transfer paralel dengan satu interval pengukuran.'],
+  upload: ['Upload', 'Mengukur upload.', 'Rata-rata berubah setelah server mengonfirmasi byte tiap request.'],
   finalizing: ['Finalizing', 'Menyiapkan ringkasan.', 'Memvalidasi seluruh hasil pengujian.'],
   completed: ['Selesai', 'Pengujian selesai.', 'Gauge menampilkan hasil download. Semua metrik tersedia di sebelahnya.'],
   cancelled: ['Dibatalkan', 'Pengujian dibatalkan.', 'Tidak ada hasil lengkap yang disimpan. Anda dapat mencoba lagi.'],
@@ -29,6 +29,10 @@ let lastState = 'idle';
 let infoNotes = [];
 let startPending = false;
 let downloadByteBasis = null;
+let warmingPhase = null;
+const byteCount = new Intl.NumberFormat('id-ID');
+
+$('test-data-budget').textContent = formatBytes(TEST_PROFILE.download.maxBytes + TEST_PROFILE.upload.maxBytes);
 
 function setDownloadBasis(byteBasis) {
   downloadByteBasis = ['encoded-body', 'decoded-body'].includes(byteBasis) ? byteBasis : null;
@@ -38,7 +42,73 @@ function setDownloadBasis(byteBasis) {
   $('download-card').title = applicationThroughput
     ? 'Throughput aplikasi: seluruh fase dihitung dari byte payload setelah dekompresi.'
     : downloadByteBasis ? 'Throughput body HTTP: byte sebelum dekompresi, tanpa header atau overhead transport.' : '';
-  $('graph-description').textContent = `Sumbu horizontal menunjukkan waktu sejak pengujian dimulai dalam detik. Sumbu vertikal menunjukkan Mbps. Download berwarna hijau dan upload berwarna ungu. ${applicationThroughput ? 'Download memakai payload setelah dekompresi. Titik dengan basis sebelumnya telah dihapus.' : 'Download memakai ukuran body HTTP yang terukur.'} File download terkompresi dan upload menghasilkan titik kecepatan setelah setiap request selesai.`;
+  $('graph-description').textContent = `Sumbu horizontal menunjukkan waktu sejak pengujian dimulai dalam detik. Sumbu vertikal menunjukkan Mbps rata-rata berjalan sejak transfer terukur pertama pada setiap fase. Download berwarna hijau dan upload berwarna ungu. Pemanasan tidak masuk hasil. ${applicationThroughput ? 'Download memakai payload setelah dekompresi. Titik dengan basis sebelumnya telah dihapus.' : 'Download memakai ukuran body HTTP yang terukur.'} File download terkompresi dan upload menghasilkan titik setelah request selesai.`;
+}
+
+function renderDiagnostics(result) {
+  const phaseCards = document.createDocumentFragment();
+  const requestRows = document.createDocumentFragment();
+  const stops = { duration: 'Target durasi', 'data-budget': 'Batas payload', 'request-budget': 'Batas jumlah request' };
+  for (const phase of ['download', 'upload']) {
+    const detail = result.details[phase];
+    const label = phase === 'download' ? 'Download' : 'Upload';
+    const warmup = detail.warmup;
+    const card = document.createElement('section');
+    card.className = `diagnostics-phase phase-${phase}`;
+    const heading = document.createElement('h3');
+    heading.textContent = label;
+    const data = document.createElement('dl');
+    const values = [
+      ['Interval terukur', `${formatNumber(detail.durationMs / 1000)} s`],
+      ['Byte dalam hasil', `${byteCount.format(detail.bytes)} B`],
+      ['Request terukur', String(detail.requests)],
+      ['Puncak bersamaan', `${detail.concurrencyPeak} request`],
+      ['Jumlah durasi request', `${formatNumber(detail.requestDurationSumMs / 1000)} s · bukan pembagi Mbps`],
+      ['Pemanasan (di luar hasil)', warmup.requests ? `${formatBytes(warmup.bytes)} / ${formatNumber(warmup.durationMs / 1000)} s` : 'Tidak dijalankan'],
+      ['Payload termasuk pemanasan', formatBytes(detail.totalTransferredBytes)],
+      ['Berhenti karena', stops[detail.stopReason] || detail.stopReason || 'Tidak tersedia'],
+    ];
+    for (const [name, value] of values) {
+      const term = document.createElement('dt');
+      term.textContent = name;
+      const description = document.createElement('dd');
+      description.textContent = value;
+      data.append(term, description);
+    }
+    card.append(heading, data);
+    if (detail.concurrencyTimeline?.length) {
+      const timeline = document.createElement('p');
+      timeline.className = 'diagnostics-timeline';
+      timeline.textContent = `Batas request aktif: ${detail.concurrencyTimeline.map(point => `${formatNumber(point.atMs / 1000)} s → ${point.concurrency}`).join(' · ')}.`;
+      card.append(timeline);
+    }
+    phaseCards.append(card);
+    for (const stage of ['warmup', 'measured']) {
+      const transfers = stage === 'warmup' ? warmup.transfers : detail.transfers;
+      for (const transfer of transfers) {
+        const row = document.createElement('tr');
+        if (stage === 'warmup') row.className = 'is-warmup';
+        const decoded = phase === 'download' && (stage === 'warmup' ? transfer.byteSource === 'decoded-fallback' : detail.byteBasis === 'decoded-body');
+        const basis = phase === 'upload' ? 'ACK server' : `${decoded ? 'Payload setelah dekompresi' : 'Body HTTP'} / ${transfer.contentEncoding}`;
+        const cells = [
+          label, stage === 'warmup' ? 'Pemanasan' : 'Terukur', String(transfer.requestId),
+          byteCount.format(transfer.bytes), byteCount.format(transfer.decodedBytes ?? transfer.bytes),
+          formatNumber(transfer.startMs / 1000), formatNumber(transfer.endMs / 1000),
+          formatNumber(transfer.durationMs), formatNumber(transfer.headersMs),
+          Number.isFinite(transfer.serverReadMs) ? formatNumber(transfer.serverReadMs) : '—', basis,
+        ];
+        for (const value of cells) {
+          const cell = document.createElement('td');
+          cell.textContent = value;
+          row.append(cell);
+        }
+        requestRows.append(row);
+      }
+    }
+  }
+  $('diagnostics-phases').replaceChildren(phaseCards);
+  $('diagnostics-body').replaceChildren(requestRows);
+  $('result-diagnostics').hidden = false;
 }
 
 function showToast(message) {
@@ -82,6 +152,9 @@ function renderHistory(state) {
       tag.textContent = ' · Lokal';
       dateCell.append(tag);
     }
+    const method = document.createElement('small');
+    method.textContent = result.details?.method === PARALLEL_METHOD ? 'Paralel adaptif' : 'Berurutan · versi sebelumnya';
+    dateCell.append(document.createElement('br'), method);
     row.append(dateCell);
     for (const name of ['download', 'upload', 'ping', 'jitter']) {
       const cell = document.createElement('td');
@@ -111,7 +184,12 @@ function renderHistory(state) {
 function resetTest() {
   currentResult = null;
   infoNotes = [];
+  warmingPhase = null;
   $('result-summary').hidden = true;
+  $('result-diagnostics').hidden = true;
+  $('result-diagnostics').open = false;
+  $('diagnostics-phases').replaceChildren();
+  $('diagnostics-body').replaceChildren();
   $('error-notice').hidden = true;
   $('error-message').textContent = '';
   for (const name of ['download', 'upload', 'ping', 'jitter']) {
@@ -136,6 +214,7 @@ function setState({ state, progress, message }) {
   $('progress-bar').value = progress;
   $('progress-bar').setAttribute('aria-valuetext', `Tahap ${label}; persentase menunjukkan tahapan, bukan estimasi waktu.`);
   if (changed) {
+    warmingPhase = null;
     $('test-status').textContent = status;
     $('test-detail').textContent = message || detail;
     if (state === 'cancelled' || state === 'error') gauge.reset();
@@ -203,8 +282,34 @@ controller.addEventListener('statechange', event => setState(event.detail), list
 controller.addEventListener('pingprogress', ({ detail }) => {
   $('test-detail').textContent = detail.warmup ? 'Warm-up selesai · sampel ini tidak masuk hasil.' : `Sampel ${detail.index} dari ${detail.total} · median dihitung dari sampel terukur.`;
 }, listenerOptions);
+controller.addEventListener('throughputwarmup', ({ detail }) => {
+  const label = detail.phase === 'download' ? 'download' : 'upload';
+  if (detail.state === 'started') {
+    warmingPhase = detail.phase;
+    gauge.setValue(null);
+    $('test-status').textContent = `Pemanasan ${label}.`;
+    $('test-detail').textContent = 'Transfer nyata untuk menyiapkan pengukuran. Byte dan waktunya tidak masuk hasil Mbps.';
+    $('graph-status').textContent = `Pemanasan ${label} · belum ada sampel kecepatan`;
+    $(`${detail.phase}-detail`).textContent = 'Pemanasan · belum dihitung dalam hasil';
+  } else {
+    warmingPhase = null;
+    $('test-status').textContent = `Mengukur ${label}.`;
+    $('test-detail').textContent = detail.state === 'completed'
+      ? `Pemanasan ${formatBytes(detail.bytes)} selesai (${formatNumber(detail.durationMs / 1000)} s). Memulai interval terukur.`
+      : 'Memulai interval terukur tanpa pemanasan terpisah.';
+    $('graph-status').textContent = 'Menunggu byte terukur dari transfer paralel';
+  }
+}, listenerOptions);
+controller.addEventListener('concurrencychange', ({ detail }) => {
+  if (warmingPhase) return;
+  $('test-detail').textContent = `Transfer paralel adaptif · batas ${detail.concurrency} request aktif. Rata-rata memakai satu interval bersama.`;
+}, listenerOptions);
 controller.addEventListener('downloadprogress', ({ detail }) => {
   if (!detail.compressed) return;
+  if (warmingPhase === 'download') {
+    $('test-detail').textContent = `Pemanasan download: ${formatBytes(detail.requestDecodedBytes)} payload terbaca. Di luar hasil Mbps.`;
+    return;
+  }
   $('test-detail').textContent = `Payload terkompresi: ${formatBytes(detail.requestDecodedBytes)} dari ${formatBytes(detail.requestSize)} terbaca setelah dekompresi. Kecepatan diperbarui setelah file selesai.${downloadByteBasis === 'decoded-body' ? ' Mode throughput aplikasi.' : ''}`;
   $('graph-status').textContent = `${formatBytes(detail.decodedBytes)} payload terbaca setelah dekompresi · file ${detail.requests}`;
 }, listenerOptions);
@@ -231,7 +336,8 @@ controller.addEventListener('metric', ({ detail }) => {
   } else {
     if (name === 'download') setDownloadBasis(details.byteBasis);
     const basisLabel = name === 'download' ? (details.byteBasis === 'decoded-body' ? ' payload setelah dekompresi' : ' body HTTP') : ' diakui server';
-    $(`${name}-detail`).textContent = `${formatBytes(details.bytes)}${basisLabel} · ${(details.durationMs / 1000).toFixed(2)} s${details.provisional ? ' · sementara' : ''}`;
+    const concurrency = details.concurrencyPeak ? ` · puncak ${details.concurrencyPeak} request bersamaan` : '';
+    $(`${name}-detail`).textContent = `${formatBytes(details.bytes)}${basisLabel} · ${(details.durationMs / 1000).toFixed(2)} s${concurrency}${details.provisional ? ' · sementara' : ''}`;
     if (!details.provisional && controller.state === name) gauge.setValue(value);
   }
 }, listenerOptions);
@@ -241,13 +347,16 @@ controller.addEventListener('sample', ({ detail }) => {
     setDownloadBasis(detail.byteBasis);
     $('test-detail').textContent = detail.byteBasis === 'decoded-body'
       ? 'Throughput aplikasi: seluruh fase download memakai payload setelah dekompresi.'
-      : detail.compressed ? 'File selesai. Kecepatan dihitung dari ukuran body HTTP sebelum dekompresi.'
-        : 'Membaca byte payload dari koneksi HTTP secara langsung.';
+      : detail.compressed ? 'File selesai. Rata-rata memakai byte body HTTP sebelum dekompresi dan satu interval bersama.'
+        : 'Byte transfer paralel dihitung dengan satu interval bersama. Angka menunjukkan rata-rata berjalan.';
+  } else {
+    $('test-detail').textContent = 'Rata-rata memakai byte yang diakui server sejak request terukur pertama. Request yang belum diakui tidak menambah byte hasil.';
   }
   gauge.setValue(detail.mbps);
   graph.addPoint(detail);
   const label = detail.phase === 'download' ? (detail.byteBasis === 'decoded-body' ? 'Payload setelah dekompresi' : 'Body HTTP') : 'Dikonfirmasi server';
-  $('graph-status').textContent = `${label} ${formatBytes(detail.bytes)} · ${detail.requests} request`;
+  const concurrency = Number.isInteger(detail.activeRequests) ? ` · ${detail.activeRequests} aktif` : '';
+  $('graph-status').textContent = `${label} ${formatBytes(detail.bytes)} · ${detail.requests} request${concurrency}`;
 }, listenerOptions);
 controller.addEventListener('failure', ({ detail }) => {
   $('error-message').textContent = detail.error.message;
@@ -264,18 +373,20 @@ controller.addEventListener('complete', ({ detail }) => {
   gauge.setValue(currentResult.download);
   const { download, upload } = currentResult.details;
   const applicationThroughput = download.byteBasis === 'decoded-body';
-  const transferred = download.bytes + upload.bytes;
+  const totalPayload = download.totalTransferredBytes + upload.totalTransferredBytes;
+  const warmupBytes = download.warmup.bytes + upload.warmup.bytes;
   const duration = (currentResult.details.elapsedMs / 1000).toFixed(1);
   $('test-detail').textContent = applicationThroughput
     ? 'Gauge menampilkan throughput aplikasi untuk download, berdasarkan payload setelah dekompresi.'
     : 'Gauge menampilkan hasil download berdasarkan byte body HTTP. Semua metrik tersedia di sebelahnya.';
   $('graph-status').textContent = applicationThroughput
-    ? 'Download memakai payload setelah dekompresi · selesai'
-    : `${formatBytes(transferred)} body HTTP terukur · selesai`;
+    ? 'Rata-rata fase · download memakai payload setelah dekompresi · selesai'
+    : `Rata-rata fase · puncak ${download.concurrencyPeak} request download / ${upload.concurrencyPeak} upload`;
   $('summary-title').textContent = 'Pengujian selesai.';
-  $('summary-detail').textContent = `Download ${formatBytes(download.bytes)} ${applicationThroughput ? 'payload setelah dekompresi (throughput aplikasi)' : 'body HTTP'} dan upload ${formatBytes(upload.bytes)} diakui server. Pengujian selesai dalam ${duration} detik. ${currentResult.notes.join(' ')}`;
+  $('summary-detail').textContent = `Download ${formatBytes(download.bytes)} ${applicationThroughput ? 'payload setelah dekompresi (throughput aplikasi)' : 'body HTTP'} dan upload ${formatBytes(upload.bytes)} diakui server. Total payload ${formatBytes(totalPayload)}, termasuk pemanasan ${formatBytes(warmupBytes)} yang tidak masuk hasil. Pengujian selesai dalam ${duration} detik. ${currentResult.notes.join(' ')}`;
   $('result-summary').hidden = false;
   $('copy-result').disabled = false;
+  renderDiagnostics(currentResult);
   renderHistory(saveResult(currentResult));
 }, listenerOptions);
 
@@ -294,6 +405,11 @@ $('cancel-test').addEventListener('click', () => {
 $('copy-result').addEventListener('click', async () => {
   if (!currentResult) return;
   try { await copyResult(currentResult); showToast('Hasil berhasil disalin.'); }
+  catch (error) { showToast(error.message); }
+}, listenerOptions);
+$('copy-diagnostics').addEventListener('click', async () => {
+  if (!currentResult) return;
+  try { await copyDiagnostics(currentResult); showToast('Rincian transfer berhasil disalin tanpa IP atau payload.'); }
   catch (error) { showToast(error.message); }
 }, listenerOptions);
 $('history-body').addEventListener('click', async event => {

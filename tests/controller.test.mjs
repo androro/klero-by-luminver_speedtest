@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SpeedtestController, PHASES } from '../public/js/speedtest.js';
 
+const serialTransfers = { warmup: false, initialConcurrency: 1, maxConcurrency: 1, adaptive: false };
+
+
 const fastOptions = {
   ping: { sampleCount: 3, intervalMs: 0 },
-  download: { maxBytes: 1_000_000, maxRequests: 1 },
-  upload: { maxBytes: 250_000, maxRequests: 1 },
+  download: { ...serialTransfers, maxBytes: 1_000_000, maxRequests: 1 },
+  upload: { ...serialTransfers, maxBytes: 250_000, maxRequests: 1 },
 };
 
 // These responses are deterministic controller fixtures, never application data.

@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import { SpeedtestController } from '../public/js/speedtest.js';
 import { HISTORY_KEY, validateResult, loadHistory, saveResult, formatResultText } from '../public/js/results.js';
 
+const serialTransfers = { warmup: false, initialConcurrency: 1, maxConcurrency: 1, adaptive: false };
+
+
 class MemoryStorage {
   values = new Map();
   getItem(key) { return this.values.get(key) ?? null; }
@@ -161,8 +164,8 @@ function installCompressedControllerFixture(context, { contentLength = '600000' 
 
 const controllerOptions = {
   ping: { sampleCount: 3, intervalMs: 0 },
-  download: { maxBytes: 1_000_000, maxRequests: 1 },
-  upload: { maxBytes: 250_000, maxRequests: 1 },
+  download: { ...serialTransfers, maxBytes: 1_000_000, maxRequests: 1 },
+  upload: { ...serialTransfers, maxBytes: 250_000, maxRequests: 1 },
 };
 
 test('controller forwards decoded progress without publishing speeds until compressed file completion', async context => {
@@ -184,7 +187,7 @@ test('controller forwards decoded progress without publishing speeds until compr
   assert.equal(downloadSamples.length, 1);
   assert.equal(downloadSamples[0].bytes, 600_000);
   assert.equal(result.details.download.byteBasis, 'encoded-body');
-  assert.equal(result.details.method, 'http-rtt-and-sequential-http-throughput-v2');
+  assert.equal(result.details.method, 'http-rtt-and-adaptive-parallel-http-v3');
   assert.ok(result.notes.some(note => /CDN mengompresi/.test(note)));
   assert.equal(result.notes.some(note => /throughput aplikasi/.test(note)), false);
   assert.ok(validateResult(result));

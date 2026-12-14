@@ -3,6 +3,10 @@ import { test } from 'node:test';
 import { getEventListeners } from 'node:events';
 import { measureDownload } from '../public/js/download.js';
 
+// Keep the legacy integrity fixtures serial; parallel scheduling is tested separately.
+const serialTransfers = { warmup: false, initialConcurrency: 1, maxConcurrency: 1, adaptive: false };
+
+
 // The controlled streams and timing entries here are test fixtures only. Real
 // gzip/Brotli HTTP transfers are exercised separately in the native-HTTP suite.
 const ORIGIN = 'https://lumin.test';
@@ -114,7 +118,7 @@ test('gzip and Brotli use encoded Content-Length after decoded payload integrity
   }).response);
   for (encoding of ['gzip', 'br']) {
     samples.length = 0;
-    const result = await measureDownload({ maxBytes: 1_000_000, onSample: sample => samples.push(sample) });
+    const result = await measureDownload({ ...serialTransfers, maxBytes: 1_000_000, onSample: sample => samples.push(sample) });
     assert.equal(result.value, 1.6);
     assert.equal(result.bytes, 200_000);
     assert.equal(result.encodedBytes, 200_000);
@@ -135,7 +139,7 @@ test('encoded data larger than decoded random payload is counted without clampin
   noResourceTiming(context);
   const clock = clockFor(context);
   context.mock.method(globalThis, 'fetch', async url => responseFor(clock, url, { contentLength: 1_000_328 }).response);
-  const result = await measureDownload({ maxBytes: 1_000_000 });
+  const result = await measureDownload({ ...serialTransfers, maxBytes: 1_000_000 });
   assert.equal(result.bytes, 1_000_328);
   assert.equal(result.decodedBytes, 1_000_000);
   assert.equal(result.value, 1_000_328 * 8 / 1_000_000);
@@ -156,7 +160,7 @@ test('download budget follows decoded payload bytes even when responses compress
       contentLength: index === 0 ? 1000 : 5000,
     }).response;
   });
-  const result = await measureDownload({ maxBytes: 6_000_000, targetMs: 30_000 });
+  const result = await measureDownload({ ...serialTransfers, maxBytes: 6_000_000, targetMs: 30_000 });
   assert.equal(calls.length, 2);
   assert.match(calls[0], /1mb\.bin\?/);
   assert.match(calls[1], /5mb\.bin\?/);
@@ -178,7 +182,7 @@ test('missing compressed-size metadata rebases every transfer to one decoded app
   let calls = 0;
   const samples = [];
   context.mock.method(globalThis, 'fetch', async url => responseFor(clock, url, fixtures[calls++]).response);
-  const result = await measureDownload({
+  const result = await measureDownload({ ...serialTransfers,
     maxBytes: 16_000_000, maxRequests: 3, targetMs: 30_000, onSample: sample => samples.push(sample),
   });
   assert.equal(calls, 3);
@@ -205,7 +209,7 @@ test('invalid Content-Length values cannot masquerade as verified compressed byt
   let contentLength;
   context.mock.method(globalThis, 'fetch', async url => responseFor(clock, url, { contentLength }).response);
   for (contentLength of ['0', '-1', '1e6', '1.5', '1,000,000', 'NaN', '9007199254740992']) {
-    const result = await measureDownload({ maxBytes: 1_000_000 });
+    const result = await measureDownload({ ...serialTransfers, maxBytes: 1_000_000 });
     assert.equal(result.byteBasis, 'decoded-body', `invalid length ${contentLength}`);
     assert.equal(result.encodedBytes, null);
     assert.equal(result.bytes, 1_000_000);
@@ -221,7 +225,7 @@ test('compressed payloads must still decode to the exact expected size', async c
   context.mock.method(globalThis, 'fetch', async url => responseFor(clock, url, { decodedBytes, contentLength: 200_000 }).response);
   for (const [size, code] of [[999_999, 'INCOMPLETE_DOWNLOAD'], [1_000_001, 'INVALID_PAYLOAD']]) {
     decodedBytes = size;
-    await assert.rejects(measureDownload({ maxBytes: 1_000_000, onSample: sample => samples.push(sample) }), error => error.code === code);
+    await assert.rejects(measureDownload({ ...serialTransfers, maxBytes: 1_000_000, onSample: sample => samples.push(sample) }), error => error.code === code);
   }
   assert.equal(samples.length, 0);
 });
@@ -241,7 +245,7 @@ test('a late Resource Timing entry wins over Content-Length and metadata wait is
       },
     }).response;
   });
-  const result = await measureDownload({ maxBytes: 1_000_000 });
+  const result = await measureDownload({ ...serialTransfers, maxBytes: 1_000_000 });
   assert.equal(result.bytes, 200_000);
   assert.equal(result.durationMs, 1000);
   assert.equal(result.value, 1.6);
@@ -255,7 +259,7 @@ test('observer records work even when the global resource-timing buffer has no m
   context.mock.method(globalThis, 'fetch', async url => responseFor(clock, url, {
     onEnd() { timing.publish(resourceEntry(url, { encodedBytes: 300_000 }), { deliver: false, buffered: false }); },
   }).response);
-  const result = await measureDownload({ maxBytes: 1_000_000 });
+  const result = await measureDownload({ ...serialTransfers, maxBytes: 1_000_000 });
   assert.equal(result.bytes, 300_000);
   assert.equal(result.transfers[0].byteSource, 'resource-timing');
   assert.ok(timing.observers.every(observer => !observer.active));
@@ -268,7 +272,7 @@ test('Resource Timing entries from a different cache-busting URL are ignored', a
     contentLength: 250_000,
     onEnd() { timing.publish(resourceEntry('/assets/payloads/1mb.bin?request=unrelated', { encodedBytes: 1 })); },
   }).response);
-  const result = await measureDownload({ maxBytes: 1_000_000 });
+  const result = await measureDownload({ ...serialTransfers, maxBytes: 1_000_000 });
   assert.equal(result.bytes, 250_000);
   assert.equal(result.transfers[0].byteSource, 'content-length');
 });
@@ -290,7 +294,7 @@ test('browser-local cached bodies fail with cleanup while CDN HIT payloads remai
     return fixture.response;
   });
 
-  await assert.rejects(measureDownload({
+  await assert.rejects(measureDownload({ ...serialTransfers,
     signal: parent.signal, maxBytes: 1_000_000, onSample: sample => samples.push(sample),
   }), error => error.code === 'CACHED_PAYLOAD');
   assert.equal(samples.length, 0);
@@ -299,7 +303,7 @@ test('browser-local cached bodies fail with cleanup while CDN HIT payloads remai
   assert.equal(getEventListeners(parent.signal, 'abort').length, 0);
 
   transferSize = 200_300;
-  const result = await measureDownload({ signal: parent.signal, maxBytes: 1_000_000 });
+  const result = await measureDownload({ ...serialTransfers, signal: parent.signal, maxBytes: 1_000_000 });
   assert.equal(result.bytes, 200_000);
   assert.equal(result.value, 1.6);
   assert.equal(result.transfers[0].byteSource, 'resource-timing');
@@ -317,7 +321,7 @@ test('Resource Timing with a mismatched decoded body size yields to valid Conten
     onEnd() { timing.publish(resourceEntry(url, { decodedBytes, encodedBytes: 1 })); },
   }).response);
   for (decodedBytes of [999_999, 1_000_001, -1, Number.NaN]) {
-    const result = await measureDownload({ maxBytes: 1_000_000 });
+    const result = await measureDownload({ ...serialTransfers, maxBytes: 1_000_000 });
     assert.equal(result.bytes, 250_000);
     assert.equal(result.decodedBytes, 1_000_000);
     assert.equal(result.transfers[0].byteSource, 'content-length');
@@ -332,7 +336,7 @@ test('an unavailable PerformanceObserver implementation does not block compresse
   });
   const clock = clockFor(context);
   context.mock.method(globalThis, 'fetch', async url => responseFor(clock, url, { contentLength: 200_000 }).response);
-  const result = await measureDownload({ maxBytes: 1_000_000 });
+  const result = await measureDownload({ ...serialTransfers, maxBytes: 1_000_000 });
   assert.equal(result.bytes, 200_000);
   assert.equal(result.transfers[0].byteSource, 'content-length');
 });

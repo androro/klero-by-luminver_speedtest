@@ -1,7 +1,10 @@
-import { formatDate, formatNumber } from './utils.js';
+import { formatBytes, formatDate, formatNumber } from './utils.js';
 
 export const HISTORY_KEY = 'lumin-speedtest:history:v1';
 export const MAX_HISTORY = 20;
+export const PARALLEL_METHOD = 'http-rtt-and-adaptive-parallel-http-v3';
+const MAX_TRANSFERS = 80;
+const MAX_HISTORY_CHARS = 2_000_000;
 
 function storageOrNull(storage) {
   try { return storage ?? globalThis.localStorage ?? null; } catch { return null; }
@@ -26,9 +29,26 @@ function cleanDownloadAudit(detail) {
   };
 }
 
-function cleanTransfer(transfer, byteBasis) {
+function cleanTransfer(transfer, byteBasis, parallel = false) {
   if (!transfer || !isNumber(transfer.bytes) || !isNumber(transfer.durationMs)) return null;
-  const clean = { bytes: transfer.bytes, durationMs: transfer.durationMs };
+  let clean = { bytes: transfer.bytes, durationMs: transfer.durationMs };
+  if (parallel) {
+    if (!isByteCount(transfer.bytes) || transfer.durationMs <= 0 ||
+        !Number.isSafeInteger(transfer.requestId) || transfer.requestId < 0 ||
+        !isNumber(transfer.startMs) || !isNumber(transfer.endMs) || transfer.endMs < transfer.startMs ||
+        Math.abs(transfer.endMs - transfer.startMs - transfer.durationMs) > 1 ||
+        !isNumber(transfer.headersMs) || transfer.headersMs > transfer.durationMs + 1 || transfer.status !== 200) return null;
+    clean = {
+      ...clean, requestId: transfer.requestId, startMs: transfer.startMs, endMs: transfer.endMs,
+      headersMs: transfer.headersMs, status: 200,
+    };
+    for (const key of ['bodyMs', 'responseBodyMs', 'serverReadMs']) {
+      if (transfer[key] !== undefined) {
+        if (!isNumber(transfer[key])) return null;
+        clean[key] = transfer[key];
+      }
+    }
+  }
   if (!byteBasis) return clean;
   if (!isByteCount(transfer.decodedBytes) || !(transfer.encodedBytes === null || isByteCount(transfer.encodedBytes)) ||
       !BYTE_SOURCES.has(transfer.byteSource) || typeof transfer.contentEncoding !== 'string' || !transfer.contentEncoding.length) return null;
@@ -37,6 +57,48 @@ function cleanTransfer(transfer, byteBasis) {
   return {
     ...clean, decodedBytes: transfer.decodedBytes, encodedBytes: transfer.encodedBytes,
     contentEncoding: safeString(transfer.contentEncoding, 80), byteSource: transfer.byteSource,
+  };
+}
+
+function cleanParallelAudit(detail, phase, transfers) {
+  if (detail.timingBasis !== 'phase-wall-clock' || !isByteCount(detail.bytes) || detail.durationMs <= 0 ||
+      !Number.isSafeInteger(detail.requests) || detail.requests < 1 || detail.requests > MAX_TRANSFERS ||
+      !Number.isInteger(detail.concurrencyPeak) || detail.concurrencyPeak < 1 || detail.concurrencyPeak > 8 ||
+      !isNumber(detail.requestDurationSumMs) || !isByteCount(detail.totalTransferredBytes) ||
+      transfers.length !== detail.requests || transfers.some(transfer => transfer === null || transfer.endMs > detail.durationMs + 1)) return null;
+  const totalBytes = transfers.reduce((sum, transfer) => sum + transfer.bytes, 0);
+  const totalRequestMs = transfers.reduce((sum, transfer) => sum + transfer.durationMs, 0);
+  if (totalBytes !== detail.bytes || Math.abs(totalRequestMs - detail.requestDurationSumMs) > 1 ||
+      new Set(transfers.map(transfer => transfer.requestId)).size !== transfers.length) return null;
+  const warmup = detail.warmup;
+  if (!warmup || warmup.excluded !== true || !isByteCount(warmup.bytes) || !isNumber(warmup.durationMs) ||
+      !Number.isInteger(warmup.requests) || warmup.requests < 0 || warmup.requests > 1 ||
+      !Array.isArray(warmup.transfers) || warmup.transfers.length !== warmup.requests) return null;
+  const warmupTransfers = warmup.transfers.map(transfer => cleanTransfer(transfer,
+    phase === 'download' ? (transfer?.byteSource === 'decoded-fallback' ? 'decoded-body' : 'encoded-body') : undefined, true));
+  if (warmupTransfers.some(transfer => transfer === null)) return null;
+  if (warmup.requests === 0 && (warmup.bytes !== 0 || warmup.durationMs !== 0)) return null;
+  if (warmup.requests === 1 && (warmup.bytes <= 0 || warmup.durationMs <= 0 ||
+      warmupTransfers[0].endMs > warmup.durationMs + 1 ||
+      (phase === 'download' ? warmupTransfers[0].decodedBytes : warmupTransfers[0].bytes) !== warmup.bytes)) return null;
+  const payloadBytes = phase === 'download' ? detail.decodedBytes : detail.bytes;
+  if (!isByteCount(payloadBytes) || detail.totalTransferredBytes !== payloadBytes + warmup.bytes) return null;
+  const timeline = detail.concurrencyTimeline;
+  if (!Array.isArray(timeline) || timeline.length > 16) return null;
+  const concurrencyTimeline = [];
+  for (const point of timeline) {
+    if (!point || !isNumber(point.atMs) || !Number.isInteger(point.concurrency) || point.concurrency < 1 || point.concurrency > 8 ||
+        typeof point.reason !== 'string' || point.atMs < (concurrencyTimeline.at(-1)?.atMs ?? 0)) return null;
+    concurrencyTimeline.push({ atMs: point.atMs, concurrency: point.concurrency, reason: point.reason.slice(0, 64) });
+  }
+  return {
+    timingBasis: 'phase-wall-clock', concurrencyPeak: detail.concurrencyPeak, concurrencyTimeline,
+    requestDurationSumMs: detail.requestDurationSumMs, totalTransferredBytes: detail.totalTransferredBytes,
+    warmup: {
+      bytes: warmup.bytes, durationMs: warmup.durationMs, requests: warmup.requests, excluded: true,
+      ...(typeof warmup.reason === 'string' ? { reason: warmup.reason.slice(0, 64) } : {}),
+      transfers: warmupTransfers,
+    },
   };
 }
 
@@ -56,29 +118,34 @@ export function validateResult(value) {
   };
   // Keep audit data, but deliberately never persist the public IP or arbitrary objects.
   result.details = {};
+  const parallel = value.details?.method === PARALLEL_METHOD;
   for (const phase of ['download', 'upload']) {
     const detail = value.details?.[phase];
     if (detail && isNumber(detail.bytes) && isNumber(detail.durationMs)) {
       const audit = phase === 'download' ? cleanDownloadAudit(detail) : {};
       if (audit === null) return null;
       const transfers = Array.isArray(detail.transfers)
-        ? detail.transfers.slice(0, 40).map(transfer => cleanTransfer(transfer, audit.byteBasis)) : [];
-      if (audit.byteBasis && transfers.some(transfer => transfer === null)) return null;
+        ? detail.transfers.slice(0, MAX_TRANSFERS).map(transfer => cleanTransfer(transfer, audit.byteBasis, parallel)) : [];
+      if ((audit.byteBasis || parallel) && transfers.some(transfer => transfer === null)) return null;
+      const parallelAudit = parallel ? cleanParallelAudit(detail, phase, transfers) : {};
+      if (parallelAudit === null) return null;
+      if (parallel && Math.abs(value[phase] - detail.bytes * 8 / detail.durationMs / 1000) > Math.max(0.000001, value[phase] * 0.00000001)) return null;
       result.details[phase] = {
         bytes: detail.bytes, durationMs: detail.durationMs,
         requests: Number.isSafeInteger(detail.requests) && detail.requests >= 0 ? detail.requests : 0,
         shortMeasurement: detail.shortMeasurement === true,
         stopReason: safeString(detail.stopReason, 32),
         ...(phase === 'download' ? { streaming: detail.streaming !== false } : {}),
-        ...audit, transfers: transfers.filter(Boolean),
+        ...audit, ...parallelAudit, transfers: transfers.filter(Boolean),
       };
-    }
+    } else if (parallel) return null;
   }
   result.details.pingSamples = Array.isArray(value.details?.pingSamples) ? value.details.pingSamples.filter(isNumber).slice(0, 20) : [];
   result.details.elapsedMs = isNumber(value.details?.elapsedMs) ? value.details.elapsedMs : null;
   result.details.warmupDiscarded = value.details?.warmupDiscarded === true;
-  result.details.method = value.details?.method === 'http-rtt-and-sequential-http-throughput-v2'
-    ? 'http-rtt-and-sequential-http-throughput-v2' : 'http-rtt-and-sequential-http-throughput-v1';
+  result.details.method = parallel ? PARALLEL_METHOD
+    : value.details?.method === 'http-rtt-and-sequential-http-throughput-v2'
+      ? 'http-rtt-and-sequential-http-throughput-v2' : 'http-rtt-and-sequential-http-throughput-v1';
   return result;
 }
 
@@ -88,7 +155,7 @@ export function loadHistory(storage) {
   try {
     const raw = target.getItem(HISTORY_KEY);
     if (!raw) return { items: [], warning: null };
-    if (raw.length > 500_000) throw new Error('History is too large.');
+    if (raw.length > MAX_HISTORY_CHARS) throw new Error('History is too large.');
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) throw new Error('Invalid history.');
     const items = parsed.map(validateResult).filter(Boolean).sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)).slice(0, MAX_HISTORY);
@@ -105,7 +172,9 @@ export function saveResult(result, storage) {
   const items = [clean, ...loadHistory(target).items.filter(item => item.id !== clean.id)].slice(0, MAX_HISTORY);
   try {
     if (!target) throw new Error('Unavailable storage.');
-    target.setItem(HISTORY_KEY, JSON.stringify(items));
+    const serialized = JSON.stringify(items);
+    if (serialized.length > MAX_HISTORY_CHARS) throw new Error('History is too large.');
+    target.setItem(HISTORY_KEY, serialized);
     return { items, warning: null };
   } catch {
     return { items, warning: 'Hasil selesai, tetapi tidak dapat disimpan di browser. Salin hasil sebelum menutup halaman.' };
@@ -126,6 +195,7 @@ export function clearHistory(storage) {
 export function formatResultText(result) {
   const byteBasis = result.details?.download?.byteBasis;
   const applicationThroughput = byteBasis === 'decoded-body';
+  const parallel = result.details?.method === PARALLEL_METHOD;
   const lines = [
     'Lumin Speedtest',
     `Waktu: ${formatDate(result.timestamp)} (${Intl.DateTimeFormat().resolvedOptions().timeZone})`,
@@ -138,15 +208,31 @@ export function formatResultText(result) {
     `Ping HTTP (median): ${formatNumber(result.ping)} ms`,
     `Jitter HTTP (rata-rata |ΔRTT|): ${formatNumber(result.jitter)} ms`,
     `Server: ${result.server?.name || 'Tidak tersedia'}${result.server?.region ? ` / ${result.server.region}` : ''}`,
-    'Metode: transfer HTTP berurutan; waktu request sampai seluruh respons diterima.',
+    parallel
+      ? 'Metode: request HTTP paralel adaptif. Total byte dihitung terhadap satu interval bersama, dari request terukur pertama sampai respons terakhir selesai. Warm-up tidak masuk hasil.'
+      : 'Metode: transfer HTTP berurutan; waktu request sampai seluruh respons diterima.',
     'Hasil menggambarkan jalur ke endpoint ini, bukan kapasitas absolut koneksi.',
   ];
+  if (parallel) {
+    for (const phase of ['download', 'upload']) {
+      const detail = result.details?.[phase];
+      if (!detail) continue;
+      const warmup = detail.warmup;
+      lines.push(`Rincian ${phase}: ${formatNumber(detail.durationMs / 1000)} s terukur, ${detail.requests} request, puncak ${detail.concurrencyPeak} request bersamaan. Pemanasan: ${formatBytes(warmup?.bytes || 0)} / ${formatNumber((warmup?.durationMs || 0) / 1000)} s, di luar hasil. Total payload termasuk pemanasan: ${formatBytes(detail.totalTransferredBytes)}.`);
+    }
+    lines.push('Request bersamaan dapat memakai koneksi HTTP yang sama; jumlah request bukan jumlah koneksi TCP.');
+  }
   if (result.notes?.length) lines.push(`Catatan: ${result.notes.join(' ')}`);
   return lines.join('\n');
 }
 
-export async function copyResult(result) {
-  const text = formatResultText(result);
+export function formatDiagnosticsJSON(result) {
+  const clean = validateResult(result);
+  if (!clean) throw new Error('Rincian pengukuran tidak valid sehingga tidak dapat disalin.');
+  return JSON.stringify(clean, null, 2);
+}
+
+async function copyText(text) {
   if (navigator.clipboard?.writeText && globalThis.isSecureContext) {
     try { await navigator.clipboard.writeText(text); return; } catch { /* Try a user-gesture fallback. */ }
   }
@@ -162,3 +248,6 @@ export async function copyResult(result) {
   try { copied = document.execCommand('copy'); } finally { textarea.remove(); }
   if (!copied) throw new Error('Browser menolak clipboard. Izinkan akses clipboard atau gunakan HTTPS.');
 }
+
+export function copyResult(result) { return copyText(formatResultText(result)); }
+export function copyDiagnostics(result) { return copyText(formatDiagnosticsJSON(result)); }

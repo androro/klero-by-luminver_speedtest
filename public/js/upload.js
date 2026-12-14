@@ -1,4 +1,5 @@
 import { createRequestScope, cacheBust, mbps, requestError, responseError, throwIfAborted, TestError } from './utils.js';
+import { runTransferPool } from './transfer-pool.js';
 
 export const UPLOAD_MAX_BYTES = 4_000_000;
 
@@ -13,68 +14,154 @@ export function createUploadPayload(size = UPLOAD_MAX_BYTES) {
   return new Blob([bytes], { type: 'application/octet-stream' });
 }
 
+// Fetch cannot report bytes received by the server while a request is in flight.
+// A transfer becomes measurable only after the complete, validated server ACK.
+async function sendUpload(task, { signal, requestId, startedAt }, timeoutMs) {
+  const scope = createRequestScope(signal, timeoutMs);
+  let response;
+  try {
+    throwIfAborted(scope.signal);
+    response = await fetch(task.url, {
+      method: 'POST', body: task.body, headers: { 'Content-Type': 'application/octet-stream' },
+      signal: scope.signal, cache: 'no-store', credentials: 'same-origin', redirect: 'error',
+    });
+    const headersAt = performance.now();
+    if (!response.ok) throw responseError(response);
+    const raw = await response.text();
+    const endedAt = performance.now();
+    throwIfAborted(scope.signal);
+    let data;
+    try { data = JSON.parse(raw); } catch { throw new TestError('Konfirmasi upload server tidak valid.', 'INVALID_RESPONSE'); }
+    if (!data || typeof data !== 'object') throw new TestError('Konfirmasi upload server tidak valid.', 'INVALID_RESPONSE');
+    const durationMs = endedAt - startedAt;
+    if (data.status !== 'ok' || !Number.isSafeInteger(data.receivedBytes) || data.receivedBytes !== task.bytes || durationMs <= 0) {
+      throw new TestError('Jumlah byte yang dikonfirmasi server tidak sesuai payload. Hasil tidak disimpan.', 'UPLOAD_MISMATCH');
+    }
+    const report = {
+      requestId, bytes: data.receivedBytes, startedAt, endedAt, durationMs,
+      headersMs: headersAt - startedAt, responseBodyMs: endedAt - headersAt,
+      status: response.status || 200,
+    };
+    // This optional diagnostic covers the Function's body-reading interval only.
+    // It excludes gateway buffering and is never used to calculate throughput.
+    if (Number.isFinite(data.readDurationMs) && data.readDurationMs >= 0) report.serverReadMs = data.readDurationMs;
+    return report;
+  } catch (error) {
+    if (response?.body && !response.body.locked) await response.body.cancel().catch(() => {});
+    throw requestError(error, scope.signal);
+  } finally {
+    scope.dispose();
+  }
+}
+
+function transferDiagnostics(report, phaseStartedAt) {
+  const diagnostic = {
+    requestId: report.requestId, bytes: report.bytes,
+    startMs: report.startedAt - phaseStartedAt, endMs: report.endedAt - phaseStartedAt,
+    durationMs: report.durationMs, headersMs: report.headersMs,
+    responseBodyMs: report.responseBodyMs, status: report.status,
+  };
+  if (Number.isFinite(report.serverReadMs) && report.serverReadMs >= 0) diagnostic.serverReadMs = report.serverReadMs;
+  return diagnostic;
+}
+
 export async function measureUpload({
   signal, payload, maxRequestBytes = UPLOAD_MAX_BYTES,
-  targetMs = 10_000, timeoutMs = 25_000, maxBytes = 32_000_000,
-  maxRequests = 40, onSample = () => {},
+  targetMs = 10_000, timeoutMs = 25_000, maxBytes = 256_000_000,
+  maxRequests = 80, initialConcurrency = 2, maxConcurrency = 8,
+  adaptive = true, warmup = true, onWarmup = () => {}, onSample = () => {},
+  onConcurrencyChange = () => {},
 } = {}) {
+  throwIfAborted(signal);
   if (!(payload instanceof Blob) || payload.size < 1) throw new TestError('Payload upload belum siap.', 'INVALID_PAYLOAD');
   const limit = Math.min(UPLOAD_MAX_BYTES, maxRequestBytes, payload.size);
   if (!Number.isSafeInteger(limit) || limit < 1) throw new TestError('Batas upload server tidak valid.', 'INVALID_RESPONSE');
-  let size = Math.min(250_000, limit);
-  let bytes = 0;
-  let durationMs = 0;
-  let requests = 0;
-  const transfers = [];
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || !Number.isSafeInteger(maxRequests) || maxRequests < 1
+    || !Number.isFinite(targetMs) || targetMs <= 0 || !Number.isFinite(timeoutMs) || timeoutMs <= 0
+    || !Number.isSafeInteger(initialConcurrency) || initialConcurrency < 1
+    || !Number.isSafeInteger(maxConcurrency) || maxConcurrency < initialConcurrency || maxConcurrency > 8) {
+    throw new RangeError('Invalid upload measurement limits.');
+  }
 
-  while (requests < maxRequests && bytes < maxBytes && durationMs < targetMs) {
+  const makeTask = bytes => ({
+    bytes, body: payload.slice(0, bytes, 'application/octet-stream'), url: cacheBust('/api/upload'),
+  });
+  const warmupResult = { bytes: 0, durationMs: 0, requests: 0, excluded: true, transfers: [] };
+  const warmupBytes = Math.min(1_000_000, limit);
+  const minimumRequestBytes = Math.min(64_000, limit);
+  let size = Math.min(250_000, limit);
+
+  // Warm-up counts towards both safety budgets, but never the measured phase.
+  const skipReason = !warmup ? 'disabled' : maxRequests < 2 ? 'request-budget'
+    : maxBytes < warmupBytes + minimumRequestBytes ? 'data-budget' : null;
+  if (skipReason) {
+    warmupResult.reason = skipReason;
+    onWarmup({ state: 'skipped', bytes: 0, durationMs: 0, requests: 0, reason: skipReason });
+  } else {
+    onWarmup({ state: 'started', bytes: 0, durationMs: 0, requests: 0 });
     throwIfAborted(signal);
-    size = Math.min(size, maxBytes - bytes);
-    // Blob slicing and URL generation do not belong in the timed interval.
-    const body = payload.slice(0, size, 'application/octet-stream');
-    const url = cacheBust('/api/upload');
-    const scope = createRequestScope(signal, timeoutMs);
-    let response;
-    try {
-      throwIfAborted(scope.signal);
-      const started = performance.now();
-      response = await fetch(url, {
-        method: 'POST', body, headers: { 'Content-Type': 'application/octet-stream' },
-        signal: scope.signal, cache: 'no-store', credentials: 'same-origin', redirect: 'error',
-      });
-      if (!response.ok) throw responseError(response);
-      const raw = await response.text();
-      const elapsed = performance.now() - started;
-      throwIfAborted(scope.signal);
-      let data;
-      try { data = JSON.parse(raw); } catch { throw new TestError('Konfirmasi upload server tidak valid.', 'INVALID_RESPONSE'); }
-      if (data.status !== 'ok' || !Number.isSafeInteger(data.receivedBytes) || data.receivedBytes !== size || elapsed <= 0) {
-        throw new TestError('Jumlah byte yang dikonfirmasi server tidak sesuai payload. Hasil tidak disimpan.', 'UPLOAD_MISMATCH');
-      }
-      bytes += data.receivedBytes;
-      durationMs += elapsed;
-      requests += 1;
-      transfers.push({ bytes: data.receivedBytes, durationMs: elapsed });
-      // Fetch has no portable received-by-server progress callback. Emit only ACKed data.
-      onSample({
-        mbps: mbps(data.receivedBytes, elapsed), averageMbps: mbps(bytes, durationMs),
-        bytes, durationMs, requests, requestBytes: data.receivedBytes, requestSize: size,
-      });
-      // Aim for ~0.8 s acknowledgements and grow by at most 4x per request.
-      const proposed = Math.round((size / elapsed * 800) / 1000) * 1000;
-      size = Math.min(limit, size * 4, Math.max(Math.min(64_000, limit), proposed));
-    } catch (error) {
-      if (response?.body && !response.body.locked) await response.body.cancel().catch(() => {});
-      throw requestError(error, scope.signal);
-    } finally {
-      scope.dispose();
-    }
+    const task = makeTask(warmupBytes);
+    const startedAt = performance.now();
+    const report = await sendUpload(task, { signal, requestId: 0, startedAt }, timeoutMs);
+    warmupResult.bytes = report.bytes;
+    warmupResult.durationMs = report.durationMs;
+    warmupResult.requests = 1;
+    warmupResult.transfers.push(transferDiagnostics(report, startedAt));
+    const proposed = Math.round((report.bytes / report.durationMs * 1500) / 1000) * 1000;
+    size = report.durationMs <= 2000 ? limit : Math.min(limit, Math.max(minimumRequestBytes, proposed));
+    onWarmup({ state: 'completed', bytes: report.bytes, durationMs: report.durationMs, requests: 1 });
   }
   throwIfAborted(signal);
-  if (!bytes || !durationMs) throw new TestError('Tidak ada byte upload yang dikonfirmasi server.', 'EMPTY_UPLOAD');
+
+  let bytes = 0;
+  let requests = 0;
+  let lastReport;
+  let lastSample;
+  let phaseStartedAt = 0;
+  const emitSample = (state, force = false) => {
+    if (!bytes || state.durationMs <= 0) return;
+    if (lastSample && lastSample.bytes === bytes && lastSample.durationMs === state.durationMs
+      && lastSample.activeRequests === state.activeRequests) return;
+    if (!force && lastSample && state.durationMs - lastSample.durationMs < 200) return;
+    const averageMbps = mbps(bytes, state.durationMs);
+    lastSample = {
+      mbps: averageMbps, averageMbps, bytes, durationMs: state.durationMs, requests,
+      requestBytes: lastReport.bytes, requestSize: lastReport.bytes,
+      activeRequests: state.activeRequests, concurrency: state.concurrency,
+      concurrencyPeak: state.concurrencyPeak,
+    };
+    onSample(lastSample);
+  };
+
+  const result = await runTransferPool({
+    signal, targetMs, maxBytes: maxBytes - warmupResult.bytes,
+    maxRequests: maxRequests - warmupResult.requests,
+    initialConcurrency, maxConcurrency, adaptive,
+    chooseTask: ({ remainingBytes }) => makeTask(Math.min(size, remainingBytes)),
+    transfer: (task, context) => sendUpload(task, context, timeoutMs),
+    onStart: ({ startedAt }) => { phaseStartedAt = startedAt; },
+    onConcurrencyChange,
+    onTransfer: (report, state) => {
+      bytes += report.bytes;
+      requests += 1;
+      lastReport = report;
+      emitSample(state);
+      // Aim for ~1.5 s per acknowledged request. Size changes are bounded even
+      // when concurrent requests finish out of order or a final tail is small.
+      const proposed = Math.round((report.bytes / report.durationMs * 1500) / 1000) * 1000;
+      size = Math.min(limit, size * 2, Math.max(minimumRequestBytes, Math.ceil(size / 2), proposed));
+    }
+  });
+  throwIfAborted(signal);
+  if (!bytes || !result.durationMs) throw new TestError('Tidak ada byte upload yang dikonfirmasi server.', 'EMPTY_UPLOAD');
+  emitSample(result, true);
+  const transfers = result.transfers.map(report => transferDiagnostics(report, phaseStartedAt));
   return {
-    value: mbps(bytes, durationMs), bytes, durationMs, requests, transfers,
-    shortMeasurement: durationMs < 3000,
-    stopReason: durationMs >= targetMs ? 'duration' : requests >= maxRequests ? 'request-budget' : 'data-budget',
+    value: mbps(bytes, result.durationMs), bytes, durationMs: result.durationMs, requests, transfers,
+    shortMeasurement: result.durationMs < 3000, stopReason: result.stopReason,
+    timingBasis: 'phase-wall-clock', concurrencyPeak: result.concurrencyPeak,
+    concurrencyTimeline: result.concurrencyTimeline, warmup: warmupResult,
+    totalTransferredBytes: bytes + warmupResult.bytes,
+    requestDurationSumMs: transfers.reduce((total, transfer) => total + transfer.durationMs, 0),
   };
 }

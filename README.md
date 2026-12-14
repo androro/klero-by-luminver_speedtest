@@ -1,6 +1,6 @@
 # Lumin Speedtest
 
-Versi **1.0.1** — perbaikan pengukuran download ketika CDN mengirim respons terkompresi.
+Versi **1.1.0** — transfer paralel adaptif, pemanasan throughput terpisah, dan rincian pengukuran per request. Penanganan kompresi dari 1.0.1 tetap dipertahankan.
 
 Speedtest HTTP yang ringan, transparan, dan dapat dijalankan dengan **HTML, CSS, Vanilla JavaScript ES Modules, serta Vercel Functions**. Tidak menggunakan framework frontend, database, CDN JavaScript, font eksternal, atau dependency runtime.
 
@@ -27,6 +27,8 @@ Jangan membuka `public/index.html` melalui `file://`, dan jangan hanya memakai s
 - Gauge SVG besar dengan skala adaptif. Angka mengikuti hasil aktual; hanya arc yang menggunakan easing.
 - Canvas throughput terhadap waktu, warna terpisah untuk download/upload, maksimal 360 titik, DPR maksimal 2, serta render berdasarkan perubahan data/ukuran.
 - Ping median, jitter HTTP, download streaming, upload dengan jumlah byte yang dikonfirmasi server.
+- Download/upload dimulai dengan 2 request paralel dan dapat naik sampai 8; seluruh byte dibagi satu interval waktu fase bersama.
+- Satu transfer pemanasan per arah, terpisah dari hasil dan tetap masuk batas data. Rincian request dapat dibuka dan disalin sebagai JSON.
 - Respons download terkompresi didukung dengan pencatatan byte body HTTP dan byte hasil dekompresi secara terpisah; fallback throughput aplikasi diberi label di UI, riwayat, dan salinan.
 - Start, Cancel, Test Again, timeout, error yang terlihat, dan cleanup request/stream/timer.
 - Satu sesi per controller/tab. Browser dengan Web Locks juga mencegah tab lain pada origin yang sama memulai tes bersamaan.
@@ -43,7 +45,13 @@ Struktur dasar permintaan dipertahankan. Tambahan `lib/`, `scripts/`, dan `tests
 
 ### Audit perbaikan 1.0.1
 
-Error `Payload dikompresi oleh server. Pengukuran dihentikan agar jumlah byte tidak menyesatkan.` berhasil direproduksi pada deployment pengguna, https://lumin-speedtest.vercel.app/. Source versi 1.0.0 menolak setiap `Content-Encoding` selain `identity` sebelum membaca body download. Revisi ini mempertahankan API, payload, dan desain yang sudah ada; penanganan ukuran terkompresi ditambahkan pada engine, visualisasi, serta penyimpanan hasil. Paket perbaikan perlu dideploy ulang agar perubahan berlaku pada domain tersebut.
+Error `Payload dikompresi oleh server. Pengukuran dihentikan agar jumlah byte tidak menyesatkan.` berhasil direproduksi pada deployment pengguna, https://lumin-speedtest.vercel.app/. Source versi 1.0.0 menolak setiap `Content-Encoding` selain `identity` sebelum membaca body download. Revisi ini mempertahankan API, payload, dan desain yang sudah ada; penanganan ukuran terkompresi ditambahkan pada engine, visualisasi, serta penyimpanan hasil. Perbaikan 1.0.1 kemudian dipasang pengguna dan berhasil menyelesaikan pengujian browser. Riwayat error ini dipertahankan untuk menjelaskan alasan pemisahan encoded/decoded bytes.
+
+### Audit perbaikan 1.1.0
+
+Paket 1.0.1 yang tersimpan diperiksa ulang: 40 berkas sama persis dengan baseline sebelum perubahan. Implementasi sebelumnya menunggu setiap request selesai, memakai penjumlahan durasi request, serta memulai upload dengan potongan kecil. Pada dua hasil yang diberikan dalam sesi browser yang sama, Lumin 1.0.1 menghasilkan download 95,15 Mbps dan upload 18,34 Mbps, sedangkan screenshot Ookla menunjukkan 510,56 Mbps dan 518,55 Mbps. Itu observasi awal, bukan benchmark ulang versi ini atau bukti bahwa semua selisih disebabkan satu faktor.
+
+Versi ini mengganti scheduler kedua arah dengan pool paralel bersama, memisahkan pemanasan, mempertahankan pemeriksaan byte/kompresi, dan menambah diagnostik. Tidak ada pengali hasil, angka target dari Ookla, atau pengurangan ping dari waktu transfer. Payload, desain, API dasar, dan data riwayat lama dipertahankan. Region Functions dipatok ke `sin1`, mengikuti konfigurasi deployment yang teramati; region ini dapat diubah dan tidak diwajibkan oleh engine. Pengujian internet versi 1.1.0 menunggu deployment baru.
 
 ## Struktur akhir
 
@@ -74,6 +82,7 @@ lumin-speedtest/
       ping.js
       download.js
       resource-timing.js
+      transfer-pool.js
       upload.js
       graph.js
       gauge.js
@@ -92,6 +101,9 @@ lumin-speedtest/
     compression.test.mjs
     compressed-http.test.mjs
     compression-results.test.mjs
+    parallel-http.test.mjs
+    parallel-upload.test.mjs
+    parallel-results.test.mjs
     browser.mjs
   docs/
     TEST-REPORT.md
@@ -108,9 +120,10 @@ lumin-speedtest/
 | `app.js` | Event UI, kondisi online, penggabungan metrik/gauge/grafik/riwayat, pembatalan saat halaman tidak aktif. |
 | `speedtest.js` | Controller satu sesi, urutan fase, timeout sesi, event hasil, kegagalan, dan cleanup. |
 | `ping.js` | Warm-up dan sampel RTT HTTP berurutan. |
-| `download.js` | Payload bertahap, stream, validasi file, pemisahan encoded/decoded bytes dan basis throughput yang konsisten. |
+| `download.js` | Pemanasan, payload bertahap, stream paralel, validasi file, serta basis encoded/decoded bytes yang konsisten. |
+| `transfer-pool.js` | Reservasi byte/request, satu jam fase, adaptasi jumlah request, pembatalan dan penantian cleanup seluruh request. |
 | `resource-timing.js` | Mengambil metadata satu URL transfer secara terbatas, menunggu pelaporan timing secara abortable, dan membersihkan observer. |
-| `upload.js` | Pool payload acak, request adaptif, validasi acknowledgment, throughput upload. |
+| `upload.js` | Payload acak, pemanasan upload, potongan adaptif, ACK tervalidasi, dan throughput agregat paralel. |
 | `utils.js` | Rumus, median, jitter, scope AbortController, cache busting, format output. |
 | `gauge.js` / `graph.js` | Visualisasi dari observasi terukur; tidak menciptakan data. |
 | `results.js` | Validasi, riwayat terbatas, penanganan storage error, salin hasil. |
@@ -123,7 +136,7 @@ Semua API menggunakan URL relatif dari origin aplikasi. Tidak ada CORS terbuka. 
 | Metode dan path | Respons / fungsi |
 | --- | --- |
 | `GET /api/ping` | HTTP 200, `{ "status": "ok", "timestamp": <epoch_ms_aktual> }`. |
-| `POST /api/upload` | Menerima `application/octet-stream`, menghitung byte, HTTP 200 dengan `{ "status": "ok", "receivedBytes": <byte_aktual> }`. |
+| `POST /api/upload` | Menerima `application/octet-stream`, menghitung byte, HTTP 200 dengan `{ "status": "ok", "receivedBytes": <byte_aktual>, "readDurationMs": <durasi_baca_handler> }`. |
 | `GET /api/info` | Platform, nama server, region yang tersedia, public IP jika terdeteksi, ISP atau `null`, batas upload. |
 | `GET /assets/payloads/1mb.bin` | Tepat 1.000.000 byte biner statis. |
 | `GET /assets/payloads/5mb.bin` | Tepat 5.000.000 byte biner statis. |
@@ -168,9 +181,11 @@ Satuan **ms**. Ini adalah **rata-rata selisih absolut RTT HTTP berurutan**, buka
 
 ### Download
 
-Request dimulai dengan file **1 MB**, dilanjutkan **5 MB** dan **10 MB** jika waktu/kondisi mengizinkan, lalu ukuran besar dapat diulang. Estimasi dari transfer sebelumnya menahan peningkatan ukuran pada koneksi lambat. Transfer tetap berurutan, satu request aktif pada satu waktu.
+Pemanasan memakai satu file **1 MB**. Setelah itu engine memakai file **5 MB** dan **10 MB** jika estimasi durasi dan sisa budget memungkinkan; file 1 MB tetap dipakai pada koneksi lambat atau sisa budget kecil. Pemanasan dikeluarkan dari byte dan waktu hasil, tetapi dihitung dalam batas data/request. Bila budget tidak menyisakan satu file terukur, pemanasan dilewati dengan alasan yang dicatat.
 
-Waktu dimulai **sebelum `fetch`** dan berhenti segera setelah body selesai dibaca. `Response.body.getReader()` menghitung `chunk.value.byteLength` yang benar-benar tersedia untuk aplikasi. Fetch membuka content encoding secara otomatis; karena itu byte chunk merupakan **byte setelah dekompresi**, bukan selalu ukuran body HTTP yang dikirim server. Byte tidak dikumpulkan menjadi buffer besar pada jalur streaming.
+Pengukuran dimulai dengan **2 request Fetch paralel**, dapat naik sampai **8**, dan menggunakan scheduler pada bagian agregasi. Byte file direservasi sebelum request dimulai sehingga request bersamaan tidak dapat melewati budget. Browser tanpa streaming yang terdeteksi saat pemanasan dibatasi paling banyak 2 request agar alokasi buffer tetap terbatas.
+
+Waktu setiap request dimulai **sebelum `fetch`** dan berhenti segera setelah body selesai dibaca. Waktu hasil fase dihitung dari peluncuran request terukur pertama sampai body terakhir selesai; waktu request yang saling tumpang tindih tidak dijumlahkan. `Response.body.getReader()` menghitung `chunk.value.byteLength` yang benar-benar tersedia untuk aplikasi. Fetch membuka content encoding secara otomatis; karena itu byte chunk merupakan **byte setelah dekompresi**, bukan selalu ukuran body HTTP yang dikirim server. Byte tidak dikumpulkan menjadi buffer besar pada jalur streaming.
 
 Download harus berstatus berhasil, bertipe `application/octet-stream`, dan memiliki jumlah **decoded bytes** tepat sesuai file 1/5/10 MB. Respons HTML, transfer terpotong, dan kelebihan byte tetap ditolak. Kompresi yang didukung Fetch, termasuk gzip dan Brotli, diterima. Browser tanpa pembacaan stream menggunakan `arrayBuffer()` dalam interval waktu yang sama; keterbatasan pembaruan per file ditampilkan.
 
@@ -178,25 +193,27 @@ Dasar byte download:
 
 | Respons / metadata | Byte untuk throughput | Pembaruan kecepatan |
 | --- | --- | --- |
-| Tanpa content encoding | Jumlah byte aktual dari stream; sama dengan ukuran body HTTP. | Sekitar setiap 200 ms jika data tiba, ditambah akhir request. |
+| Tanpa content encoding | Jumlah byte aktual dari stream; sama dengan ukuran body HTTP. | Sekitar setiap 200 ms jika data tiba, serta hasil akhir fase. |
 | Terkompresi dan metadata tersedia | `PerformanceResourceTiming.encodedBodySize` untuk URL request yang tepat; jika tidak tersedia/valid, `Content-Length` yang berupa bilangan bulat positif. | Setelah file selesai, ketika ukuran encoded diketahui. Progres byte hasil dekompresi tetap ditampilkan ketika data dibaca. |
 | Terkompresi tanpa kedua metadata tersebut | Seluruh fase download memakai byte setelah dekompresi sebagai **throughput aplikasi**. | Hasil, kartu, grafik, riwayat, dan salinan diberi label yang menjelaskan basis ini. |
 
 `encodedBodySize` adalah ukuran body sebelum dekompresi; bukan total byte di kabel dan tidak mencakup seluruh overhead HTTP/TLS/IP. `transferSize` tidak dipakai sebagai pembilang karena mencakup overhead header. Nilai timing hanya dipakai jika positif, berupa integer aman, dan `decodedBodySize` cocok dengan payload ketika nilai decoded tersedia. Ukuran encoded dapat sedikit lebih besar daripada file asli untuk data acak; ini valid dan bukan kegagalan payload.
 
-Observer Resource Timing dipasang sebelum Fetch untuk satu URL unik. Jika entry belum dilaporkan setelah EOF, engine menunggu maksimal **80 ms** di luar interval throughput. Timer request sudah dihentikan ketika body selesai; penantian metadata tetap mengikuti AbortController sesi. Observer, timer, listener, dan stream dilepas ketika selesai, gagal, atau dibatalkan. Buffer timing global tidak diperbesar atau dikosongkan.
+Observer Resource Timing dipasang sebelum Fetch untuk satu URL unik. Jika entry belum dilaporkan setelah EOF, engine menunggu maksimal **80 ms** untuk metadata. Waktu akhir body request telah dibekukan, sehingga penantian metadata setelah body terakhir tidak memperpanjang hasil. Jika penantian tersebut menunda peluncuran request terukur berikutnya, jeda itu tetap berada di dalam interval fase bersama; tidak dipotong untuk menaikkan angka. Timer request sudah dihentikan ketika body selesai; penantian metadata tetap mengikuti AbortController sesi. Observer, timer, listener, dan stream dilepas ketika selesai, gagal, atau dibatalkan. Buffer timing global tidak diperbesar atau dikosongkan.
 
-Jika salah satu request memerlukan fallback decoded, seluruh byte request sebelumnya dihitung ulang dengan basis decoded yang sama. Engine tidak menjumlahkan encoded bytes dari sebagian request dengan decoded bytes dari request lain. Grafik download dengan basis sebelumnya dihapus saat pergantian tersebut. Budget **96 MB**, validasi, dan pemilihan file selalu berdasarkan ukuran payload setelah dekompresi sehingga kompresi kuat tidak melewati batas data logis.
+Jika salah satu request memerlukan fallback decoded, seluruh byte request sebelumnya dihitung ulang dengan basis decoded yang sama. Engine tidak menjumlahkan encoded bytes dari sebagian request dengan decoded bytes dari request lain. Grafik download dengan basis sebelumnya dihapus saat pergantian tersebut. Budget **256 MB**, termasuk pemanasan, validasi, dan pemilihan file selalu berdasarkan ukuran payload setelah dekompresi sehingga kompresi kuat tidak melewati batas data logis.
 
 Cache dicegah dengan query unik, Fetch `no-store`, header `no-store`/`no-cache`/`no-transform`, dan kontrol cache CDN. Metadata timing yang menunjukkan cache lokal browser menyebabkan pengukuran ditolak; hit pada edge CDN tetap merupakan transfer jaringan ke browser. Payload tidak dipreload dan tidak memakai service worker. Engine tidak mencoba mengatur header browser `Accept-Encoding` atau memalsukan `Content-Encoding` untuk menyembunyikan kompresi.
 
 ### Upload
 
-Satu pool payload acak disiapkan menggunakan `crypto.getRandomValues()` **di luar waktu transfer**. Data bukan file pengguna. Potongan pertama maksimal **250.000 byte**; potongan berikutnya menyesuaikan waktu respons, bertumbuh paling banyak 4× per request dan tidak melebihi **4.000.000 byte**. Target ukuran diarahkan ke acknowledgment sekitar 0,8 detik, tanpa mengarang progres.
+Satu pool payload acak maksimal 4 MB disiapkan menggunakan `crypto.getRandomValues()` **di luar waktu transfer**. Data bukan file pengguna. Satu request pemanasan berukuran hingga **1 MB** dijalankan terlebih dahulu, dicatat terpisah, dan tetap memakai budget total. Jika ACK pemanasan tiba dalam 2 detik, fase terukur memakai ukuran maksimum yang diizinkan server, hingga **4.000.000 byte**. Pemanasan lebih lambat memilih ukuran yang menargetkan sekitar **1,5 detik** per ACK.
+
+Ukuran berikutnya disesuaikan berdasarkan byte/durasi request yang selesai, dengan pertumbuhan paling banyak 2× dan penyusutan bertahap, minimum 64 KB atau batas server bila lebih kecil. Sisa budget boleh menghasilkan request terakhir lebih kecil. Jika pemanasan dinonaktifkan untuk QA atau dilewati karena budget, ukuran awal maksimal 250 KB. Request terukur dijalankan melalui pool paralel yang sama dengan download.
 
 Server membaca setiap chunk, menambah penghitung byte, dan membuang referensi chunk setelah diproses. Server tidak menyimpan, melakukan parsing isi, mengunggah ke storage, atau memproses payload setelah selesai. Header `Content-Length` divalidasi, tetapi byte aktual tetap dihitung dan dibatasi ketika data datang.
 
-Waktu frontend dimulai sebelum `fetch(POST)` dan berakhir setelah seluruh respons acknowledgment dibaca. Hasil hanya dihitung jika `receivedBytes` sama dengan jumlah byte yang dikirim. Waktu ini mencakup upload, overhead server, dan perjalanan respons kecil kembali ke browser. Vercel dapat melakukan buffering pada gateway/runtime sebelum handler berjalan; karena itu waktu baca stream di server tidak dipakai sebagai ukuran upload pengguna.
+Waktu frontend dimulai sebelum `fetch(POST)` dan berakhir setelah seluruh respons acknowledgment dibaca. Hasil hanya dihitung jika `receivedBytes` sama dengan jumlah byte yang dikirim. Waktu ini mencakup upload, overhead server, dan perjalanan respons kecil kembali ke browser. Vercel dapat melakukan buffering pada gateway/runtime sebelum handler berjalan. Field opsional `readDurationMs` hanya mengukur interval baca body di handler; ia bukan waktu upload dari browser dan **tidak dipakai** sebagai penyebut throughput atau untuk mengoreksi hasil. Tidak ada koreksi dengan mengurangi ping.
 
 **Fetch tidak memberikan callback portabel untuk byte upload yang sudah diterima server.** Gauge/grafik upload hanya berubah setelah tiap request dikonfirmasi. Membaca byte dari sebuah request stream di browser tidak dijadikan bukti byte telah melewati jaringan. Implementasi Blob POST juga menghindari kebutuhan request streaming/`duplex` yang dukungan lintas browser-nya lebih terbatas.
 
@@ -205,11 +222,23 @@ Waktu frontend dimulai sebelum `fetch(POST)` dan berakhir setelah seluruh respon
 ```text
 Mbps = (Bytes × 8) / (Seconds × 1.000.000)
      = (Bytes × 8) / (Milliseconds × 1.000)
+
+phaseDurationMs = akhir body/ACK terukur terakhir − awal peluncuran terukur pertama
 ```
 
-Hasil akhir download/upload memakai **jumlah seluruh byte valid ÷ jumlah durasi request yang diukur**, bukan rata-rata sederhana dari kecepatan tiap request. Download memakai satu basis byte untuk seluruh fase, sesuai tabel di atas. Waktu inisialisasi aplikasi, pembentukan payload, jeda antartahap, penantian pelaporan Resource Timing, dan jeda antarsampel ping tidak dimasukkan ke throughput. Overhead HTTP dan time to first byte di dalam masing-masing request tetap termasuk pada kedua arah.
+Hasil menggunakan **jumlah seluruh byte terukur yang valid dibagi satu interval waktu fase bersama**. Download memakai satu basis byte untuk seluruh fase. Upload hanya menghitung byte yang telah dikonfirmasi server. Durasi request dicatat terpisah untuk audit dan dapat berjumlah lebih besar daripada durasi fase karena request berjalan bersamaan. Penjumlahan durasi tersebut tidak menjadi penyebut hasil.
 
-Contoh aritmetika, bukan hasil yang ditampilkan aplikasi: 10.000.000 byte dalam 2 detik = 40 Mbps.
+Contoh aritmetika, bukan hasil aplikasi: dua transfer 1 MB yang berlangsung bersamaan selama 1 detik menghasilkan 2 MB / 1 detik = **16 Mbps**. Menjumlahkan durasinya menjadi 2 detik akan keliru menghasilkan 8 Mbps untuk throughput agregat tersebut.
+
+Pembentukan payload awal, ping, pemanasan throughput, dan jeda antarfase tidak masuk waktu throughput. HTTP overhead, time to first byte, penjadwalan request di dalam fase, serta waktu menunggu respons upload tetap masuk. Tidak ada pengurangan latency atau faktor pengali. Setelah target durasi tercapai tidak ada request baru, tetapi semua request yang sudah berjalan diselesaikan dan waktu akhirnya tetap masuk hasil.
+
+**Adaptasi paralel:** mulai 2 request. Evaluasi terjadi setelah minimal 750 ms dan setidaknya sejumlah request sesuai batas paralel saat itu selesai. Evaluasi pertama dapat mencoba 4 request. Jendela berikutnya dapat menaikkan batas ke 8 bila laju payload selesai meningkat sekurangnya 8%; penurunan lebih dari 20% menurunkan batas satu tingkat dan menghentikan percobaan kenaikan. Bila peningkatan kecil, batas dipertahankan. Request yang sudah aktif tidak diputus hanya karena batas turun. Jika data habis sebelum evaluasi, jumlah paralel tidak dipaksakan naik.
+
+Algoritme adaptasi adalah heuristik terbatas, bukan jaminan kapasitas sudah jenuh. Yang dihitung adalah request Fetch aktif; HTTP/2 atau HTTP/3 dapat menggabungkannya pada koneksi transport yang sama. Istilah 8 request tidak berarti 8 koneksi TCP independen.
+
+Gauge dan grafik memperlihatkan **rata-rata throughput berjalan pada fase**, diperbarui sekitar setiap 200 ms saat ada data terukur baru, serta hasil terakhir. Angka upload hanya berubah setelah ACK. Download terkompresi dengan basis encoded hanya bertambah setelah ukuran body diketahui. Tidak ada animasi Mbps saat pemanasan atau sebelum byte yang sah tersedia.
+
+Bagian **Rincian transfer** menyajikan waktu fase, total durasi request sebagai pembanding audit, alasan berhenti, puncak request aktif, pemanasan, dan tabel per request. Offset awal/akhir relatif terhadap fasenya. Pemanasan mempunyai interval sendiri, bukan offset yang dimasukkan ke fase terukur. Tombol salin diagnostik menghasilkan JSON tervalidasi tanpa URL cache-busting, payload, atau IP klien.
 
 ### Batas waktu dan data
 
@@ -217,18 +246,19 @@ Contoh aritmetika, bukan hasil yang ditampilkan aplikasi: 10.000.000 byte dalam 
 | --- | --- |
 | Informasi server | 6 detik/request |
 | Ping | 6 detik/request, 1 warm-up + 9 sampel |
-| Target download | 12 detik waktu transfer; maksimal 96 MB payload setelah dekompresi atau 24 request |
-| Target upload | 10 detik waktu transfer; maksimal 32 MB atau 40 request |
+| Target download | 12 detik fase terukur; maksimal 256 MB payload setelah dekompresi atau 64 request, termasuk pemanasan |
+| Target upload | 10 detik fase terukur; maksimal 256 MB atau 80 request, termasuk pemanasan |
+| Paralel per arah | Awal 2, maksimal 8 request; download tanpa streaming yang terdeteksi saat pemanasan maksimal 2 |
 | Timeout transfer frontend | 25 detik per request, termasuk membaca body/ACK |
 | Timeout baca upload server | 20 detik sejak handler membaca stream |
 | Batas satu sesi | 120 detik |
 | Vercel Function maxDuration | 30 detik |
 
-Target durasi adalah **batas lunak**: request yang sudah dimulai diselesaikan sampai berhasil atau timeout. Batas byte selalu membatasi ukuran request berikutnya. Pada koneksi cepat, batas data bisa tercapai jauh sebelum target durasi. Hasil dengan waktu transfer kurang dari **3 detik** diberi catatan karena lebih sensitif terhadap overhead. Maksimum payload logis normal per tes adalah sekitar **128 MB**; byte jaringan dapat berbeda karena content encoding dan overhead header/protokol. UI menjelaskan konsumsi data sebelum GO.
+Target durasi adalah **batas lunak**: request yang sudah dimulai diselesaikan sampai berhasil atau timeout. Batas byte selalu membatasi ukuran request berikutnya. Pada koneksi cepat, batas data bisa tercapai jauh sebelum target durasi. Hasil dengan waktu transfer kurang dari **3 detik** diberi catatan karena lebih sensitif terhadap overhead. Maksimum payload logis normal per tes adalah **512 MB**, termasuk seluruh pemanasan throughput; byte jaringan dapat berbeda karena content encoding dan overhead header/protokol. UI menjelaskan konsumsi data sebelum GO.
 
 ## Riwayat dan privasi
 
-Kunci LocalStorage tetap `lumin-speedtest:history:v1` agar hasil sebelumnya tetap terbaca. Maksimal 20 hasil lengkap, paling baru di atas. Hasil menyimpan waktu, empat metrik, server, sampel RTT, byte/durasi/jumlah request, serta catatan metode. Hasil baru juga menyimpan basis byte, encoded/decoded bytes, content encoding, dan sumber ukuran tiap transfer agar penghitungan dapat diaudit. Riwayat versi awal tetap diberi metode asalnya. **Public IP tidak disimpan di riwayat.** Tidak ada database, akun, telemetry, analytics, atau geolookup pihak ketiga.
+Kunci LocalStorage tetap `lumin-speedtest:history:v1` agar hasil sebelumnya tetap terbaca. Maksimal 20 hasil lengkap, paling baru di atas. Hasil menyimpan waktu, empat metrik, server, sampel RTT, byte/durasi/jumlah request, serta catatan metode. Hasil baru juga menyimpan basis byte, encoded/decoded bytes, content encoding, sumber ukuran, offset/durasi request, pemanasan, serta puncak dan riwayat batas paralel agar penghitungan dapat diaudit. Metode baru bernama `http-rtt-and-adaptive-parallel-http-v3`; data v1/v2 tetap dibaca dengan metode asalnya. Maksimal 80 catatan per fase, 1 transfer pemanasan per arah, 16 titik riwayat batas paralel per fase, dan 2.000.000 karakter JSON riwayat membatasi penggunaan storage. Riwayat versi awal tetap diberi metode asalnya. **Public IP tidak disimpan di riwayat.** Tidak ada database, akun, telemetry, analytics, atau geolookup pihak ketiga.
 
 Data storage divalidasi, field yang tidak dikenal dibuang, dan semua output teks menggunakan `textContent`. Jika storage tidak tersedia/penuh/rusak, UI memberi tahu pengguna dan hasil yang sedang aktif tetap dapat disalin. Menekan Hapus riwayat menghapus data untuk origin ini. Browser normal tetap mengirim metadata request yang diperlukan kepada hosting; penyedia hosting dapat memiliki log infrastruktur di luar pengelolaan aplikasi.
 
@@ -236,7 +266,7 @@ Data storage divalidasi, field yang tidak dikenal dibuang, dan semua output teks
 
 - Upload hanya menerima binary octet-stream tanpa kompresi dan maksimal 4 MB; batas diperiksa sebelum dan selama pembacaan.
 - Origin serta Fetch Metadata lintas situs ditolak; tidak ada permissive CORS. Ini perlindungan browser, **bukan autentikasi** untuk klien HTTP non-browser.
-- Rate limiter memory terbatas per instance: ping 80, info 30, upload 60 request per 60 detik per alamat klien. Kunci di-hash, map dibatasi 10.000 entry, entry kedaluwarsa dibersihkan saat request tanpa interval permanen.
+- Rate limiter memory terbatas per instance: ping 80, info 30, upload 180 request per 60 detik per alamat klien. Kunci di-hash, map dibatasi 10.000 entry, entry kedaluwarsa dibersihkan saat request tanpa interval permanen.
 - Timer, listener abort, stream reader, dan koneksi dibersihkan saat selesai/gagal/dibatalkan. Tidak ada `keepalive` atau `sendBeacon` pada pengukuran.
 - CSP hanya mengizinkan aset dan koneksi origin sendiri; `nosniff`, frame protection, referrer policy, dan same-origin resource policy disertakan.
 - Source tidak memuat secret; hanya field server yang diizinkan yang ditampilkan. Dev server hanya menyajikan `public/` dan menolak traversal/symlink di luar direktori itu.
@@ -253,7 +283,7 @@ Data storage divalidasi, field yang tidak dikenal dibuang, dan semua output teks
 4. `vercel.json` sudah menyediakan `NODEJS_HELPERS=0`. Pastikan tidak ada pengaturan project yang mengubahnya menjadi nilai lain. Ini flag nonsecret resmi untuk menonaktifkan body helper pada standalone Node Functions dan menjaga raw request stream. Bila dipindahkan ke pengaturan Environment Variables dashboard, terapkan nilai `0` untuk Production dan Preview, lalu redeploy.
 5. Deploy, lalu buka URL **HTTPS** deployment. Periksa `/api/ping`, `/api/info`, ketiga payload, dan jalankan GO.
 
-Konfigurasi memakai `framework: null`, output statis `public`, dan root `api/*.js`. Tidak ada catch-all rewrite yang bisa mengubah respons API/file menjadi HTML. `supportsCancellation: true` memungkinkan penghentian Functions ketika klien disconnect. Static payload tidak masuk handler download besar.
+Konfigurasi memakai `framework: null`, output statis `public`, dan root `api/*.js`. `regions: ["sin1"]` mempertahankan Functions Singapura seperti deployment yang teramati. Pengaturan ini dapat diganti dengan region Vercel yang sesuai; Singapura tidak diwajibkan engine, tidak dipilih otomatis berdasarkan pengguna, dan tidak menetapkan lokasi CDN download. Tidak ada catch-all rewrite yang bisa mengubah respons API/file menjadi HTML. `supportsCancellation: true` memungkinkan penghentian Functions ketika klien disconnect. Static payload tidak masuk handler download besar.
 
 ### Melalui CLI (opsional)
 
@@ -268,11 +298,11 @@ npx vercel
 npx vercel --prod
 ```
 
-CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.0.1 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** Error versi sebelumnya telah direproduksi pada domain pengguna. Validasi alur sukses dengan revisi ini, produksi/edge, dan throttling browser tetap perlu dilakukan setelah deployment.
+CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.1.0 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** Versi sebelumnya telah berhasil diuji pada domain pengguna; perubahan paralel ini telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
 
 ### Memperbarui deployment yang sudah ada
 
-Ganti source proyek dengan isi paket 1.0.1, termasuk modul baru `public/js/resource-timing.js`, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.0.1 sebelum menjalankan GO. Jangan hanya menekan Redeploy pada source 1.0.0 yang belum diperbarui.
+Ganti source proyek dengan isi paket 1.1.0, termasuk modul baru `public/js/transfer-pool.js` dan modul kompresi `public/js/resource-timing.js`, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.1.0 sebelum menjalankan GO. Pastikan deployment memakai source 1.1.0; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
 
 ## Pengujian
 
@@ -281,7 +311,7 @@ npm run build
 npm test
 ```
 
-Suite Node mencakup endpoint HTTP nyata, payload aktual, batas ukuran/status error, timeout, pembatalan, rumus/median/jitter, warm-up, respons invalid/terpotong, gzip/Brotli dengan native Fetch, Resource Timing, fallback byte yang konsisten, callback upload setelah ACK, history/privacy, sesi tunggal, dan controller end-to-end pada server HTTP lokal.
+Suite Node mencakup endpoint HTTP nyata, payload aktual, batas ukuran/status error, timeout, pembatalan, rumus/median/jitter, warm-up, respons invalid/terpotong, gzip/Brotli dengan native Fetch, Resource Timing, fallback byte yang konsisten, callback upload setelah ACK, history/privacy, sesi tunggal, dan controller end-to-end pada server HTTP lokal. Tes paralel menambahkan aritmetika overlap, reservasi budget, warm-up terpisah, adaptasi konkurensi, penghentian seluruh sibling request saat cancel/error, dan perbandingan serial/paralel pada server dengan delay yang dikendalikan. Hasil localhost membuktikan perilaku implementasi, bukan kapasitas internet.
 
 ### Suite browser opsional
 
@@ -303,13 +333,15 @@ Lihat **[laporan pengujian](docs/TEST-REPORT.md)** untuk hasil yang benar-benar 
 4. Coba kembali, putuskan jaringan, atau blokir salah satu endpoint: error harus terlihat, tidak ada hasil lengkap palsu.
 5. Gunakan tab kedua: pada browser dengan Web Locks, tes kedua harus ditolak selama tes pertama aktif. Pindah tab saat tes membatalkan sesi untuk menjaga kualitas waktu.
 6. Verifikasi hasil tetap ada setelah reload; Copy Result dan Hapus riwayat bekerja.
-7. Periksa console, overflow layout, scaling gauge/Canvas, reduced-motion, serta Safari/iOS dan Chrome Android pada perangkat nyata.
+7. Buka Rincian transfer: cocokkan jumlah byte dibagi waktu fase dengan Mbps; periksa pemanasan terpisah, puncak request aktif, serta salin diagnostik JSON.
+8. Periksa console, overflow layout, scaling gauge/Canvas, reduced-motion, serta Safari/iOS dan Chrome Android pada perangkat nyata.
+9. Bandingkan Lumin/Ookla secara bergantian pada browser/perangkat yang sama; jangan jalankan bersamaan. Pertahankan koneksi, VPN/proxy, dan server pembanding yang sama, lalu ambil beberapa pengulangan terpisah. Hindari menganggap satu angka sebagai kalibrasi. Perhatikan budget sampai 512 MB per tes Lumin.
 
 ## Keterbatasan yang perlu dipahami
 
 - Pengukuran berlangsung pada lapisan aplikasi HTTP, bukan pengukuran packet-level atau kapasitas absolut jalur internet.
 - Download CDN dan upload/ping Functions dapat memakai jalur, lokasi, load, dan cold-start berbeda. Konfigurasi default tidak memilih server geografis terdekat secara aktif.
-- Transfer berurutan satu koneksi/request aktif mengutamakan kesederhanaan, kompatibilitas, dan konsumsi data terukur; hasil dapat lebih rendah dari layanan yang memakai banyak koneksi paralel.
+- Paralelisme sampai 8 request mengurangi waktu menunggu antartransfer, tetapi Fetch tidak menjamin koneksi transport terpisah. Jalur, server, buffering Functions, heuristik adaptasi, dan batas payload masih berbeda dari Ookla. Belum ada klaim setara Ookla atau akurasi absolut.
 - Browser/perangkat, Wi-Fi, VPN, proxy, aktivitas lain, overhead HTTP/TLS, buffering, dan timer precision memengaruhi hasil. Tidak ada pengurangan latency dari angka throughput untuk membesarkan angka.
 - Fetch upload diperbarui per acknowledgment; pada koneksi lambat angka bisa tidak berubah sampai request selesai. Grafik tidak menginterpolasi byte yang belum dikonfirmasi.
 - Untuk download terkompresi, encoded body size diketahui setelah respons selesai sehingga kecepatan diperbarui per file. Jika metadata encoded tidak tersedia, hasil berlabel throughput aplikasi setelah dekompresi tidak dapat dibandingkan langsung dengan ukuran encoded atau total byte jaringan.
@@ -323,7 +355,8 @@ Lihat **[laporan pengujian](docs/TEST-REPORT.md)** untuk hasil yang benar-benar 
 
 Keputusan implementasi diperiksa terhadap dokumentasi berikut pada 14 Desember 2026:
 
-- [Vercel: batas body Functions](https://vercel.com/docs/errors/function_payload_too_large)
+- [Vercel: batas body Functions](https://vercel.com/docs/functions/limitations)
+- [Vercel: konfigurasi region Functions](https://vercel.com/docs/functions/configuring-functions/region)
 - [Vercel: Node runtime dan request/response](https://vercel.com/docs/functions/runtimes/node-js)
 - [Vercel: menonaktifkan Node helpers](https://vercel.com/docs/functions/runtimes/node-js/advanced-node-configuration)
 - [Vercel: versi Node yang didukung](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)
