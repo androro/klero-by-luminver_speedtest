@@ -15,8 +15,25 @@ test('no public IP skips the external lookup', async () => {
     assert.equal((await lookupProvider(ip, { token, fetchImpl: fetchNever })).lookupStatus, 'no-public-ip');
   }
 });
-test('no token skips the external lookup', async () => {
-  assert.equal((await lookupProvider('8.8.8.8', { token: ' ', fetchImpl: fetchNever })).lookupStatus, 'not-configured');
+test('no token uses IPWhois without authorization and returns ASN organization', async () => {
+  const out = await lookupProvider('8.8.8.8', {token:' ', fetchImpl: async (url, options) => {
+    assert.equal(new URL(url).origin, 'https://ipwho.is');
+    assert.equal(new URL(url).pathname, '/8.8.8.8');
+    assert.equal(options.headers.Authorization, undefined);
+    assert.equal(options.redirect, 'error');
+    return json({ip:'8.8.8.8',success:true,connection:{asn:15169,org:'Fixture Network',isp:'Fixture ISP'},country:'Indonesia',country_code:'ID'});
+  }});
+  assert.deepEqual(out,{isp:'Fixture Network',asn:'AS15169',country:'Indonesia',countryCode:'ID',lookupStatus:'ok'});
+});
+test('tokenless lookup rejects mismatched IP, unsuccessful payloads and rate limits', async () => {
+  for (const response of [json({ip:'1.1.1.1',success:true,connection:{org:'Wrong'}}),json({ip:'8.8.8.8',success:false,connection:{org:'Wrong'}}),new Response('',{status:429})]) {
+    const out=await lookupProvider('8.8.8.8',{token:'',fetchImpl:async()=>response});
+    assert.equal(out.lookupStatus,'unavailable'); assert.equal(out.isp,null);
+  }
+});
+test('tokenless IPv6 supports canonical response and ISP fallback', async () => {
+  const out=await lookupProvider('2606:4700:0:0:0:0:0:1111',{token:'',fetchImpl:async()=>json({ip:'2606:4700::1111',success:true,connection:{asn:13335,isp:'Fixture ISP'}})});
+  assert.equal(out.isp,'Fixture ISP'); assert.equal(out.asn,'AS13335');
 });
 test('uses fixed HTTPS host, explicit public IP, bearer auth and no redirect', async () => {
   const output = await lookupProvider('8.8.8.8', { token, fetchImpl: async (url, options) => {

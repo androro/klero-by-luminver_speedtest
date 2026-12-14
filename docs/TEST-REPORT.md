@@ -1,7 +1,8 @@
-# Lumin Speedtest v1.2.3 — report
+# Lumin Speedtest v1.2.4 - report
 
-- Baseline: v1.2.2 source. Engine, API handlers, optional IPinfo lookup, region, data profiles, and history storage unchanged.
-- Public IP-only presentation: hidden provider before lookup, when token absent, on unavailable lookup, and when public IP is absent. IP and server independent. Valid optional provider/ASN remains visible. No external lookup without token (existing backend behavior).
-- Responsive changes: minmax grid tracks, shrinkable flex/grid children, wrapping long IPv6/provider strings, adaptive connection column count, mobile controls, scoped table scroll, no global overflow concealment.
-- `npm run build` passed; `npm test`: 145 passed, 0 failed, 0 skipped (141 baseline + 4 presentation tests). Node v22.16.0; deployment target 24.x.
-- `node --check tests/browser.mjs` passed. Browser suite extended for hidden provider and long IPv6/provider fixtures, widths 320–1440. Actual Chromium navigation to local server failed with `net::ERR_BLOCKED_BY_ADMINISTRATOR`, so visual overflow, browser integration, and real mobile devices are not verified. No claim that every mobile layout issue has been reproduced/resolved. Production Vercel deployment not performed.
+- Baseline v1.2.3 ZIP. Speedtest engine, profiles, mobile CSS and Vercel configuration unchanged.
+- Default public-IP lookup uses IPWhois without a token. Configured IPinfo token still takes precedence. No retry or cross-service failover; public IP and server remain independently visible.
+- Provider card remains visible before lookup, on success, and on failure.
+- Build passed. Node automated suite: 147 passed, 0 failed, 0 skipped (145 baseline tests, including updated expectations, plus 2 additional tests). Mocked tokenless success, IPv6 canonicalization, mismatched IP, rate limit, and unsuccessful payload handling tested.
+- Browser suite syntax checked. No new browser rendering or live mobile test run. External API calls could not be verified from development environment because DNS/network access is restricted. Production deployment not performed.
+- IPWhois documents a free daily limit of 1000 requests per calling IP and no SLA; Vercel shared egress may affect availability. See README for privacy and usage limitations.

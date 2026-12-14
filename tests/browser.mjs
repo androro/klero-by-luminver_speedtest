@@ -50,7 +50,8 @@ try {
   assert.equal(await page.locator('#result-diagnostics').isVisible(), false);
   await page.waitForFunction(() => document.getElementById('server-value').textContent === 'Server lokal · development');
   assert.equal(await page.locator('#ip-value').textContent(), 'Tidak terdeteksi');
-  assert.equal(await page.locator('#provider-item').isVisible(), false);
+  assert.equal(await page.locator('#provider-item').isVisible(), true);
+  assert.equal(await page.locator('#provider-value').textContent(), 'Tidak terdeteksi');
   assert.equal(await page.locator('#test-time').textContent(), 'Belum ada pengujian');
   assert.deepEqual(testRequests.map(url => new URL(url).pathname), ['/api/info']);
   check('Idle UI loads only connection metadata, with no measurement or invented metrics');
@@ -79,11 +80,12 @@ try {
     await page.setViewportSize({ width, height: 1000 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.connection-item:not([hidden])')].every(e => e.scrollWidth <= e.clientWidth + 1)), `Long IPv6/provider overflow at ${width}px`);
   }
-  check('Optional provider and long IPv6 stay inside connection panel (UI fixture)');
+  check('Provider and long IPv6 stay inside connection panel (UI fixture)');
   await page.unroute('**/api/info?*');
   await page.reload();
   await page.waitForFunction(() => document.getElementById('server-value').textContent === 'Server lokal · development');
-  assert.equal(await page.locator('#provider-item').isVisible(), false);
+  assert.equal(await page.locator('#provider-item').isVisible(), true);
+  assert.equal(await page.locator('#provider-value').textContent(), 'Tidak terdeteksi');
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.click('#start-test');
   await page.waitForFunction(() => !document.getElementById('result-summary').hidden, null, { timeout: 125_000 });

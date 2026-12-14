@@ -1,23 +1,20 @@
 # Lumin Speedtest
 
-Versi **1.2.3** — mode Public IP tanpa token, provider ASN opsional hanya ditampilkan ketika lookup berhasil, dan perbaikan layout mobile. Informasi koneksi tetap otomatis sebelum GO. Engine transfer, profil, kalibrasi, kompresi, dan diagnostik v1.2.0 tetap dipertahankan.
+Versi **1.2.4** — lookup provider ASN dari Public IP tanpa token, kartu provider selalu tampil, dan perbaikan layout mobile dipertahankan. Informasi koneksi tetap otomatis sebelum GO. Engine transfer, profil, kalibrasi, kompresi, dan diagnostik v1.2.0 tetap dipertahankan.
 
 Speedtest HTTP yang ringan, transparan, dan dapat dijalankan dengan **HTML, CSS, Vanilla JavaScript ES Modules, serta Vercel Functions**. Tidak menggunakan framework frontend, database, CDN JavaScript, font eksternal, atau dependency runtime.
 
 Semua angka berasal dari request dan transfer aktual. State awal menampilkan `—`; tidak ada angka contoh yang dipakai sebagai hasil, animasi throughput palsu, metrik packet loss, atau estimasi ISP yang dikarang.
 
-## Public IP tanpa token dan deteksi provider opsional (v1.2.3)
+## Deteksi provider dari Public IP tanpa token (v1.2.4)
 
-Tanpa `IPINFO_TOKEN`, aplikasi tetap menampilkan Public IP dari header Vercel tepercaya, server pengujian, dan waktu pengujian. Kartu provider disembunyikan ketika lookup belum dikonfigurasi, gagal, atau IP tidak tersedia. Tidak ada request ke IPinfo tanpa token; tidak ada layanan lookup tambahan. IP saja tidak dapat membuktikan nama ISP. Jika ingin mengaktifkan provider ASN, ikuti langkah opsional berikut:
+Kartu provider, Public IP, server dan waktu selalu terlihat. GET /api/info memeriksa IP publik pengguna saat halaman dibuka, koneksi kembali online, halaman dipulihkan, dan GO ditekan. Backend menggunakan IPWhois (`https://ipwho.is/<ip>`) tanpa konfigurasi token; apabila `IPINFO_TOKEN` tersedia, IPinfo Lite digunakan sebagai gantinya. Tidak ada perpindahan otomatis ke layanan lain jika lookup gagal. Nama organisasi ASN diprioritaskan, dengan nama ISP dari IPWhois sebagai cadangan. Jika lookup gagal, kartu tetap tampil dengan status Tidak terdeteksi; Public IP dan server tetap independen.
 
-1. Daftar/login di https://ipinfo.io/dashboard/lite dan ambil token IPinfo Lite. Dokumentasi: https://ipinfo.io/developers/lite-api.
-2. Di Vercel, buka project Lumin → Settings → Environment Variables. Buat `IPINFO_TOKEN`, isi dengan token asli. Terapkan pada Production (dan Preview jika diperlukan). Jangan masukkan token ke source, HTML, JavaScript frontend, `vercel.json`, atau chat. `.env.example` hanya berisi placeholder.
-3. Deploy source v1.2.3 atau redeploy deployment terbaru setelah variabel ditambahkan. Buka situs dan periksa About. Informasi koneksi otomatis meminta GET /api/info ketika halaman dibuka, tanpa menekan GO. Kartu provider hanya muncul jika lookup valid; Public IP dan server tetap independen. Nama organisasi, ASN dan negara muncul bila tersedia. GO membatalkan preview yang masih aktif lalu meminta info terbaru pada Initialize sebelum ping/throughput. Deadline lookup backend 3 detik, timeout request frontend 6 detik; lookup tidak masuk interval throughput.
-4. Untuk diagnosis, buka `/api/info` di domain sendiri. `client.lookupStatus` adalah `ok`, `not-configured` (token kosong), `no-public-ip` (IP publik tidak tersedia), atau `unavailable` (API gagal, token invalid, timeout, data tidak valid, atau nama tidak tersedia). `/api/info` tetap HTTP 200 saat lookup gagal; guard HTTP lama tetap berlaku. `client.isp`, `asn`, `country`, `countryCode` dapat null. Tidak ada token atau pesan error upstream pada respons.
+IPWhois mendokumentasikan 1.000 request/hari per IP klien pemanggil pada endpoint gratis, tanpa SLA. Egress Vercel dapat dipakai bersama oleh banyak pengguna, sehingga limit bukan kuota per pengunjung Lumin. HTTP 429 ditangani tanpa retry. Informasi: https://ipwhois.io/documentation dan https://ipwhois.io/terms. Jika menggunakan IPinfo, konfigurasi IPINFO_TOKEN tetap opsional melalui Vercel Environment Variables, jangan menaruh token di frontend atau Git. Token invalid tidak memicu pengiriman IP ke penyedia lain.
 
-Backend mengirim hanya IP publik yang diambil dari header Vercel tepercaya, bukan IP dari query string dan bukan IP server sendiri. Request ke host tetap `https://api.ipinfo.io/lite/<ip>` menggunakan HTTPS dan Authorization Bearer. Redirect dilarang, pembatalan klien dan timeout diteruskan, serta token tidak diletakkan pada URL. Tidak ada retry otomatis atau cache IP. Local development biasa tidak mempercayai forwarded header dan tidak melakukan lookup, bahkan dengan token. Pengujian sukses provider nyata memerlukan deployment Vercel dan token aktif; tes otomatis memakai fixture, bukan API eksternal. Token yang dibatasi alamat/domain perlu konfigurasi sesuai panduan IPinfo untuk backend; tanpa itu lookup dapat gagal.
+Backend hanya menggunakan IP dari header Vercel tepercaya; IP dari query diabaikan. IPv4/IPv6 publik divalidasi. HTTPS, host tetap, redirect dilarang, timeout 3 detik, pembatalan dan validasi respons tetap berlaku. Lookup berada di luar pengukuran throughput. Tidak ada cache IP, retry, atau penyimpanan IP dalam riwayat. Lokal biasa tidak melakukan lookup. client.lookupStatus: ok, no-public-ip, atau unavailable; kegagalan lookup tidak menghentikan speedtest. API eksternal diuji dengan fixture, bukan panggilan nyata.
 
-Data IP oleh [IPinfo](https://ipinfo.io). UI memberitahukan bahwa IP publik dapat dikirim ke IPinfo ketika halaman dibuka, koneksi kembali online, halaman dipulihkan dari cache navigasi, atau GO ditekan, dan bagian About memberi tautan privasi. Lite memberikan organisasi ASN dan lokasi negara menurut IP, bukan jaminan ISP asli/lokasi fisik atau deteksi VPN. Jika WARP aktif, provider dapat berupa operator jaringan WARP.
+IP publik dikirim ke satu layanan lookup sesuai konfigurasi. Data IP oleh [IPWhois](https://ipwhois.io) atau [IPinfo](https://ipinfo.io). Kebijakan privasi: https://ipwhois.io/privacy dan https://ipinfo.io/privacy-policy. VPN/WARP/proxy dapat membuat organisasi yang terdeteksi berbeda dari ISP langganan pengguna.
 
 ## Mulai lokal
 
@@ -47,7 +44,7 @@ Jangan membuka `public/index.html` melalui `file://`, dan jangan hanya memakai s
 - Start, Cancel, Test Again, timeout, error yang terlihat, dan cleanup request/stream/timer.
 - Satu sesi per controller/tab. Browser dengan Web Locks juga mencegah tab lain pada origin yang sama memulai tes bersamaan.
 - Riwayat maksimal 20 hasil dalam LocalStorage, salin hasil, dan hapus riwayat.
-- Informasi server aktual; public IP hanya ketika tersedia dari Vercel, serta deteksi organisasi ASN/negara melalui IPinfo Lite jika `IPINFO_TOKEN` dikonfigurasi.
+- Informasi server aktual; public IP hanya ketika tersedia dari Vercel, serta deteksi organisasi ASN/negara melalui IPWhois tanpa token atau IPinfo Lite jika `IPINFO_TOKEN` dikonfigurasi.
 - Dukungan `prefers-reduced-motion`, fokus keyboard, skip link, label aksesibilitas, dan status pengujian.
 - Tab yang menjadi tidak aktif membatalkan tes agar throttling/suspend browser tidak menghasilkan hasil menyesatkan.
 
@@ -166,7 +163,7 @@ Upload maksimal **4.000.000 byte per request**. Batas ini sengaja lebih kecil da
 
 Status error API: `400` payload kosong/invalid, `403` origin ditolak, `405` metode tidak didukung, `408` timeout upload, `413` payload terlalu besar, `415` content type/encoding tidak didukung, `429` rate limit, dan `500` kesalahan internal yang tidak membeberkan detail rahasia. Rate-limit response menyertakan `Retry-After`. Route yang tidak ada menghasilkan `404`, bukan fallback HTML.
 
-`/api/info` di lokal mengembalikan `platform: "local"`, region/IP/ISP `null`, dan nama server development. Di Vercel, `VERCEL_REGION` dibaca hanya jika cocok pola kode region, dan alamat publik dibaca hanya dari header IP yang dipasang Vercel. Jika token dikonfigurasi, backend melakukan lookup IP publik melalui IPinfo Lite. Aplikasi tidak mengarang lokasi serta tidak mengembalikan token atau daftar environment variables. Region Functions bukan jaminan lokasi edge CDN yang melayani download.
+`/api/info` di lokal mengembalikan `platform: "local"`, region/IP/ISP `null`, dan nama server development. Di Vercel, `VERCEL_REGION` dibaca hanya jika cocok pola kode region, dan alamat publik dibaca hanya dari header IP yang dipasang Vercel. Backend melakukan lookup IP publik melalui IPWhois tanpa token, atau IPinfo Lite jika token dikonfigurasi. Aplikasi tidak mengarang lokasi serta tidak mengembalikan token atau daftar environment variables. Region Functions bukan jaminan lokasi edge CDN yang melayani download.
 
 ## Metode pengukuran
 
@@ -283,7 +280,7 @@ Target durasi adalah **batas lunak**: request yang sudah dimulai diselesaikan sa
 
 ## Riwayat dan privasi
 
-Kunci LocalStorage tetap `lumin-speedtest:history:v1` agar hasil sebelumnya tetap terbaca. Maksimal 20 hasil lengkap, paling baru di atas. Hasil menyimpan waktu, empat metrik, server, sampel RTT, byte/durasi/jumlah request, serta catatan metode. Hasil baru juga menyimpan basis byte, encoded/decoded bytes, content encoding, sumber ukuran, offset/durasi request, pemanasan, serta puncak dan riwayat batas paralel agar penghitungan dapat diaudit. Metode baru bernama `http-rtt-and-sustained-http-v4`; data v1/v2/v3 tetap dibaca dengan metode asalnya. Profil dan aktivitas diturunkan dari hasil valid. Maksimal 128 catatan download dan 176 upload pada v4, hingga 3 transfer pemanasan upload dan 1 download, 16 titik riwayat batas paralel per fase, dan 2.000.000 karakter JSON riwayat membatasi penggunaan storage. Riwayat versi awal tetap diberi metode asalnya. **Public IP tidak disimpan di riwayat.** Tidak ada database, akun, telemetry, atau analytics. Lookup opsional IPinfo Lite mengirim alamat IP publik pengguna ke layanan pihak ketiga ketika halaman dibuka, koneksi kembali online, halaman dipulihkan dari cache navigasi, atau GO ditekan; hasil dan IP tidak disimpan dalam riwayat atau cache aplikasi. IPinfo memiliki kebijakan privasi sendiri: https://ipinfo.io/privacy-policy.
+Kunci LocalStorage tetap `lumin-speedtest:history:v1` agar hasil sebelumnya tetap terbaca. Maksimal 20 hasil lengkap, paling baru di atas. Hasil menyimpan waktu, empat metrik, server, sampel RTT, byte/durasi/jumlah request, serta catatan metode. Hasil baru juga menyimpan basis byte, encoded/decoded bytes, content encoding, sumber ukuran, offset/durasi request, pemanasan, serta puncak dan riwayat batas paralel agar penghitungan dapat diaudit. Metode baru bernama `http-rtt-and-sustained-http-v4`; data v1/v2/v3 tetap dibaca dengan metode asalnya. Profil dan aktivitas diturunkan dari hasil valid. Maksimal 128 catatan download dan 176 upload pada v4, hingga 3 transfer pemanasan upload dan 1 download, 16 titik riwayat batas paralel per fase, dan 2.000.000 karakter JSON riwayat membatasi penggunaan storage. Riwayat versi awal tetap diberi metode asalnya. **Public IP tidak disimpan di riwayat.** Tidak ada database, akun, telemetry, atau analytics. Lookup IPWhois atau IPinfo Lite mengirim alamat IP publik pengguna ke layanan pihak ketiga ketika halaman dibuka, koneksi kembali online, halaman dipulihkan dari cache navigasi, atau GO ditekan; hasil dan IP tidak disimpan dalam riwayat atau cache aplikasi. Kebijakan privasi pihak ketiga: https://ipinfo.io/privacy-policy dan https://ipwhois.io/privacy.
 
 Data storage divalidasi, field yang tidak dikenal dibuang, dan semua output teks menggunakan `textContent`. Jika storage tidak tersedia/penuh/rusak, UI memberi tahu pengguna dan hasil yang sedang aktif tetap dapat disalin. Menekan Hapus riwayat menghapus data untuk origin ini. Browser normal tetap mengirim metadata request yang diperlukan kepada hosting; penyedia hosting dapat memiliki log infrastruktur di luar pengelolaan aplikasi.
 
@@ -323,11 +320,11 @@ npx vercel
 npx vercel --prod
 ```
 
-CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.2.3 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
+CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.2.4 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
 
 ### Memperbarui deployment yang sudah ada
 
-Ganti source proyek dengan isi paket 1.2.3, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.2.3 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.2.3; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
+Ganti source proyek dengan isi paket 1.2.4, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.2.4 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.2.4; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
 
 ## Pengujian
 
@@ -373,7 +370,7 @@ Lihat **[laporan pengujian](docs/TEST-REPORT.md)** untuk hasil yang benar-benar 
 - Durasi dibatasi budget data, sehingga koneksi sangat cepat dapat menghasilkan observasi sangat singkat. Koneksi sangat lambat dapat timeout dan akan menampilkan kegagalan yang jelas.
 - Riwayat hanya untuk browser/origin ini; tidak tersinkron antarperangkat. Penghapusan data browser menghapus riwayat.
 - Browser tanpa Web Locks tetap dilindungi dari sesi ganda di controller/tab yang sama; koordinasi antar-tab tidak dijamin pada browser tersebut.
-- Tanpa token/IP publik/hasil lookup yang valid, kartu provider disembunyikan; public IP tetap ditampilkan jika tersedia. Organisasi ASN adalah operator IP publik yang terlihat; VPN, WARP, proxy, dan reseller dapat menyebabkan nama berbeda dari ISP asli. IPinfo Lite tidak mendeteksi VPN atau menjamin lokasi fisik.
+- Tanpa IP publik atau hasil lookup valid, kartu provider tetap terlihat dengan status Tidak terdeteksi; public IP tetap ditampilkan jika tersedia. Organisasi ASN adalah operator IP publik yang terlihat; VPN, WARP, proxy, dan reseller dapat menyebabkan nama berbeda dari ISP asli. IPinfo Lite tidak mendeteksi VPN atau menjamin lokasi fisik.
 - Rate limiting per instance tidak menggantikan firewall terdistribusi. Bandwidth Vercel tetap mengikuti paket dan ketentuan akun.
 
 ## Rujukan teknis primer
@@ -402,4 +399,4 @@ Keputusan implementasi diperiksa terhadap dokumentasi berikut pada 14 Desember 2
 
 ## Perbaikan responsive v1.2.3
 
-Grid koneksi menyesuaikan jumlah kartu: tiga kolom desktop pada mode IP-only, empat jika provider tersedia; dua kolom pada mobile menengah, satu kolom pada <=380 px. Grid utama, diagnostics dan about memakai `minmax(0, 1fr)`; child flex/grid boleh menyusut, alamat IPv6 dan teks panjang dapat membungkus, tombol dan select menyesuaikan lebar, tabel riwayat dan request memiliki area scroll horizontal internal. Tidak ada `overflow-x: hidden` global untuk menyamarkan overflow. Browser suite menyertakan pemeriksaan layout dan provider opsional; navigasi localhost pada Chromium lingkungan pengembangan diblokir administrator, sehingga hasil visual belum terverifikasi.
+Grid koneksi menampilkan empat kartu desktop, dua kolom pada mobile menengah, satu kolom pada <=380 px. Grid utama, diagnostics dan about memakai `minmax(0, 1fr)`; child flex/grid boleh menyusut, alamat IPv6 dan teks panjang dapat membungkus, tombol dan select menyesuaikan lebar, tabel riwayat dan request memiliki area scroll horizontal internal. Tidak ada `overflow-x: hidden` global untuk menyamarkan overflow. Browser suite menyertakan pemeriksaan layout dan provider dan IPv6; navigasi localhost pada Chromium lingkungan pengembangan diblokir administrator, sehingga hasil visual belum terverifikasi.

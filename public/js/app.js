@@ -348,9 +348,9 @@ function renderConnectionInfo(detail) {
   $('server-value').title = 'Ping dan upload menuju server ini. Download memakai file statis yang dapat dilayani dari edge CDN berbeda.';
 }
 function renderConnectionStatus(message) {
-  $('provider-item').hidden = true;
-  $('connection-panel').classList.remove('has-provider');
-  $('provider-value').textContent = '';
+  $('provider-item').hidden = false;
+  $('connection-panel').classList.add('has-provider');
+  $('provider-value').textContent = message;
   $('provider-meta').textContent = '';
   for (const id of ['ip-value', 'server-value']) $(id).textContent = message;
 }
