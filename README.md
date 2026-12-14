@@ -1,16 +1,18 @@
 # Lumin Speedtest
 
-Versi **1.2.2** — informasi koneksi otomatis sebelum GO, dengan deteksi provider jaringan (organisasi ASN), ASN, dan negara melalui IPinfo Lite opsional. Engine transfer, profil, kalibrasi, kompresi, dan diagnostik v1.2.0 tetap dipertahankan.
+Versi **1.2.3** — mode Public IP tanpa token, provider ASN opsional hanya ditampilkan ketika lookup berhasil, dan perbaikan layout mobile. Informasi koneksi tetap otomatis sebelum GO. Engine transfer, profil, kalibrasi, kompresi, dan diagnostik v1.2.0 tetap dipertahankan.
 
 Speedtest HTTP yang ringan, transparan, dan dapat dijalankan dengan **HTML, CSS, Vanilla JavaScript ES Modules, serta Vercel Functions**. Tidak menggunakan framework frontend, database, CDN JavaScript, font eksternal, atau dependency runtime.
 
 Semua angka berasal dari request dan transfer aktual. State awal menampilkan `—`; tidak ada angka contoh yang dipakai sebagai hasil, animasi throughput palsu, metrik packet loss, atau estimasi ISP yang dikarang.
 
-## Mengaktifkan deteksi provider (v1.2.2)
+## Public IP tanpa token dan deteksi provider opsional (v1.2.3)
+
+Tanpa `IPINFO_TOKEN`, aplikasi tetap menampilkan Public IP dari header Vercel tepercaya, server pengujian, dan waktu pengujian. Kartu provider disembunyikan ketika lookup belum dikonfigurasi, gagal, atau IP tidak tersedia. Tidak ada request ke IPinfo tanpa token; tidak ada layanan lookup tambahan. IP saja tidak dapat membuktikan nama ISP. Jika ingin mengaktifkan provider ASN, ikuti langkah opsional berikut:
 
 1. Daftar/login di https://ipinfo.io/dashboard/lite dan ambil token IPinfo Lite. Dokumentasi: https://ipinfo.io/developers/lite-api.
 2. Di Vercel, buka project Lumin → Settings → Environment Variables. Buat `IPINFO_TOKEN`, isi dengan token asli. Terapkan pada Production (dan Preview jika diperlukan). Jangan masukkan token ke source, HTML, JavaScript frontend, `vercel.json`, atau chat. `.env.example` hanya berisi placeholder.
-3. Deploy source v1.2.2 atau redeploy deployment terbaru setelah variabel ditambahkan. Buka situs dan periksa About. Kartu Provider jaringan (ASN), Public IP, dan Server pengujian otomatis meminta GET /api/info ketika halaman dibuka, tanpa menekan GO. Nama organisasi, ASN dan negara muncul bila tersedia. GO membatalkan preview yang masih aktif lalu meminta info terbaru pada Initialize sebelum ping/throughput. Deadline lookup backend 3 detik, timeout request frontend 6 detik; lookup tidak masuk interval throughput.
+3. Deploy source v1.2.3 atau redeploy deployment terbaru setelah variabel ditambahkan. Buka situs dan periksa About. Informasi koneksi otomatis meminta GET /api/info ketika halaman dibuka, tanpa menekan GO. Kartu provider hanya muncul jika lookup valid; Public IP dan server tetap independen. Nama organisasi, ASN dan negara muncul bila tersedia. GO membatalkan preview yang masih aktif lalu meminta info terbaru pada Initialize sebelum ping/throughput. Deadline lookup backend 3 detik, timeout request frontend 6 detik; lookup tidak masuk interval throughput.
 4. Untuk diagnosis, buka `/api/info` di domain sendiri. `client.lookupStatus` adalah `ok`, `not-configured` (token kosong), `no-public-ip` (IP publik tidak tersedia), atau `unavailable` (API gagal, token invalid, timeout, data tidak valid, atau nama tidak tersedia). `/api/info` tetap HTTP 200 saat lookup gagal; guard HTTP lama tetap berlaku. `client.isp`, `asn`, `country`, `countryCode` dapat null. Tidak ada token atau pesan error upstream pada respons.
 
 Backend mengirim hanya IP publik yang diambil dari header Vercel tepercaya, bukan IP dari query string dan bukan IP server sendiri. Request ke host tetap `https://api.ipinfo.io/lite/<ip>` menggunakan HTTPS dan Authorization Bearer. Redirect dilarang, pembatalan klien dan timeout diteruskan, serta token tidak diletakkan pada URL. Tidak ada retry otomatis atau cache IP. Local development biasa tidak mempercayai forwarded header dan tidak melakukan lookup, bahkan dengan token. Pengujian sukses provider nyata memerlukan deployment Vercel dan token aktif; tes otomatis memakai fixture, bukan API eksternal. Token yang dibatasi alamat/domain perlu konfigurasi sesuai panduan IPinfo untuk backend; tanpa itu lookup dapat gagal.
@@ -321,11 +323,11 @@ npx vercel
 npx vercel --prod
 ```
 
-CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.2.2 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
+CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.2.3 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
 
 ### Memperbarui deployment yang sudah ada
 
-Ganti source proyek dengan isi paket 1.2.2, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.2.2 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.2.2; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
+Ganti source proyek dengan isi paket 1.2.3, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.2.3 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.2.3; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
 
 ## Pengujian
 
@@ -371,7 +373,7 @@ Lihat **[laporan pengujian](docs/TEST-REPORT.md)** untuk hasil yang benar-benar 
 - Durasi dibatasi budget data, sehingga koneksi sangat cepat dapat menghasilkan observasi sangat singkat. Koneksi sangat lambat dapat timeout dan akan menampilkan kegagalan yang jelas.
 - Riwayat hanya untuk browser/origin ini; tidak tersinkron antarperangkat. Penghapusan data browser menghapus riwayat.
 - Browser tanpa Web Locks tetap dilindungi dari sesi ganda di controller/tab yang sama; koordinasi antar-tab tidak dijamin pada browser tersebut.
-- Tanpa token/IP publik/hasil lookup yang valid, provider tidak tersedia. Organisasi ASN adalah operator IP publik yang terlihat; VPN, WARP, proxy, dan reseller dapat menyebabkan nama berbeda dari ISP asli. IPinfo Lite tidak mendeteksi VPN atau menjamin lokasi fisik.
+- Tanpa token/IP publik/hasil lookup yang valid, kartu provider disembunyikan; public IP tetap ditampilkan jika tersedia. Organisasi ASN adalah operator IP publik yang terlihat; VPN, WARP, proxy, dan reseller dapat menyebabkan nama berbeda dari ISP asli. IPinfo Lite tidak mendeteksi VPN atau menjamin lokasi fisik.
 - Rate limiting per instance tidak menggantikan firewall terdistribusi. Bandwidth Vercel tetap mengikuti paket dan ketentuan akun.
 
 ## Rujukan teknis primer
@@ -397,3 +399,7 @@ Keputusan implementasi diperiksa terhadap dokumentasi berikut pada 14 Desember 2
 - [MDN: readable streams](https://developer.mozilla.org/en-US/docs/Web/API/Streams_API/Using_readable_streams)
 - [MDN: Request.cache](https://developer.mozilla.org/en-US/docs/Web/API/Request/cache)
 - [MDN: Request.duplex](https://developer.mozilla.org/en-US/docs/Web/API/Request/duplex)
+
+## Perbaikan responsive v1.2.3
+
+Grid koneksi menyesuaikan jumlah kartu: tiga kolom desktop pada mode IP-only, empat jika provider tersedia; dua kolom pada mobile menengah, satu kolom pada <=380 px. Grid utama, diagnostics dan about memakai `minmax(0, 1fr)`; child flex/grid boleh menyusut, alamat IPv6 dan teks panjang dapat membungkus, tombol dan select menyesuaikan lebar, tabel riwayat dan request memiliki area scroll horizontal internal. Tidak ada `overflow-x: hidden` global untuk menyamarkan overflow. Browser suite menyertakan pemeriksaan layout dan provider opsional; navigasi localhost pada Chromium lingkungan pengembangan diblokir administrator, sehingga hasil visual belum terverifikasi.

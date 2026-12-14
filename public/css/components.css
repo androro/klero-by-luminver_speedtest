@@ -74,9 +74,12 @@
 .live-label span { width: 4px; height: 4px; background: var(--quiet); border-radius: 100%; }
 .graph-panel.is-live .live-label { color: var(--green); }
 .graph-panel.is-live .live-label span { background: var(--green); }
-.connection-panel { display: grid; grid-template-columns: 1fr 1fr 1.15fr 1.25fr; gap: 0; padding: 21px 12px; margin-top: 20px; border-radius: 12px; background: #101718; }
+.connection-panel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 21px 12px; margin-top: 20px; border-radius: 12px; background: #101718; }
 .connection-item { min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0 17px; }
+.connection-panel.has-provider { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .connection-item + .connection-item { border-left: 1px solid var(--border); }
+.connection-panel:not(.has-provider) .connection-ip { border-left: 0; }
+.connection-item > div { min-width: 0; overflow-wrap: anywhere; }
 .connection-item-icon { flex-shrink: 0; color: #6e887a; }
 .connection-item-icon .icon { width: 20px; height: 20px; }
 .connection-item-text { font-family: var(--mono); font-size: 13px; }

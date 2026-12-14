@@ -1,5 +1,6 @@
 import { SpeedtestController, TEST_PROFILES, fetchConnectionInfo } from './speedtest.js';
 import { createConnectionPreview } from './connection-preview.js';
+import { connectionPresentation } from './connection-presentation.js';
 import { Gauge } from './gauge.js';
 import { LiveGraph } from './graph.js';
 import { clearHistory, copyDiagnostics, copyResult, HISTORY_KEY, loadHistory, isParallelMethod, saveResult, transferActivity } from './results.js';
@@ -337,19 +338,21 @@ controller.addEventListener('downloadprogress', ({ detail }) => {
   $('graph-status').textContent = `${formatBytes(detail.decodedBytes)} payload terbaca setelah dekompresi · file ${detail.requests}`;
 }, listenerOptions);
 function renderConnectionInfo(detail) {
-  $('provider-value').textContent = detail.client.isp || ({
-    'not-configured': 'Deteksi belum dikonfigurasi',
-    'no-public-ip': 'IP publik tidak terdeteksi',
-  }[detail.client.lookupStatus] || 'Tidak tersedia');
-  $('provider-meta').textContent = [detail.client.asn, detail.client.country].filter(Boolean).join(' · ');
-  $('ip-value').textContent = detail.client.ip || 'Tidak terdeteksi';
-  const local = detail.server.platform === 'local';
-  $('server-value').textContent = local ? 'Server lokal · development' : detail.server.platform === 'unknown' ? 'Tidak terdeteksi' : `${detail.server.name}${detail.server.region ? ` · ${detail.server.region}` : ''}`;
+  const view = connectionPresentation(detail);
+  $('provider-item').hidden = !view.hasProvider;
+  $('connection-panel').classList.toggle('has-provider', view.hasProvider);
+  $('provider-value').textContent = view.provider;
+  $('provider-meta').textContent = view.providerMeta;
+  $('ip-value').textContent = view.ip;
+  $('server-value').textContent = view.server;
   $('server-value').title = 'Ping dan upload menuju server ini. Download memakai file statis yang dapat dilayani dari edge CDN berbeda.';
 }
 function renderConnectionStatus(message) {
-  for (const id of ['provider-value', 'ip-value', 'server-value']) $(id).textContent = message;
+  $('provider-item').hidden = true;
+  $('connection-panel').classList.remove('has-provider');
+  $('provider-value').textContent = '';
   $('provider-meta').textContent = '';
+  for (const id of ['ip-value', 'server-value']) $(id).textContent = message;
 }
 const connectionPreview = createConnectionPreview({
   load: fetchConnectionInfo,

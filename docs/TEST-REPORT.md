@@ -1,19 +1,7 @@
-# Lumin Speedtest v1.2.2 — Laporan perubahan dan pengujian
+# Lumin Speedtest v1.2.3 — report
 
-Baseline: ZIP v1.2.1 diekstrak ulang, tanpa perubahan API server atau algoritme ping/download/upload. Runtime lokal Node.js v22.16.0; target deployment tetap 24.x.
-
-## Perubahan
-
-- `public/js/connection-preview.js`: satu request metadata idle, deduplikasi, pembatalan, dan pencegahan respons kedaluwarsa menimpa hasil yang lebih baru.
-- `public/js/speedtest.js`: fungsi `fetchConnectionInfo` bersama memakai validasi dan timeout yang sudah ada. Tidak ada perubahan algoritme metrik atau profil.
-- `public/js/app.js`: lookup otomatis saat halaman pertama dibuka, pemulihan koneksi online atau halaman dari cache navigasi; tidak ada polling, tidak ada lookup preview saat tes aktif. GO membatalkan dan menunggu preview aktif sebelum controller berjalan; Initialize tetap memperbarui data. Offline/error memiliki status eksplisit, dan waktu pengujian tetap belum ada sampai GO.
-- `public/index.html`: versi baru, status koneksi aria-live, dan pemberitahuan privasi untuk lookup otomatis sebelum GO.
-- `tests/connection-preview.test.mjs`: enam tes baru. Suite browser opsional diperbarui agar mengharapkan hanya GET /api/info sebelum GO.
-
-## Hasil
-
-`npm run build`: lulus. `npm test`: 141/141 lulus, tanpa gagal, skip, atau cancel. 135 tes baseline tetap lulus. Enam tes baru mencakup deduplikasi, data metadata tervalidasi tanpa memulai controller, pemulihan setelah error, abort dan penantian cleanup, respons lama diabaikan, pembatalan sebelum request dimulai, serta integrasi HTTP lokal yang hanya mengakses /api/info. Tidak ada pengukuran internet dalam tes lokal ini.
-
-## Batas verifikasi
-
-Browser interaktif, visual, dan deployment Vercel belum diuji untuk v1.2.2. Suite browser opsional hanya diperiksa sintaksnya. Token IPinfo produksi tidak tersedia; integrasi lookup nyata belum diuji. Backend tetap memerlukan IPINFO_TOKEN agar provider/ASN tersedia; IP dan server tergantung header Vercel aktual. Tidak ada IP/provider yang disimpan dalam history. Lookup otomatis dapat mengirim IP publik pengguna ke IPinfo saat halaman dibuka; pemberitahuan privasi telah diperbarui.
+- Baseline: v1.2.2 source. Engine, API handlers, optional IPinfo lookup, region, data profiles, and history storage unchanged.
+- Public IP-only presentation: hidden provider before lookup, when token absent, on unavailable lookup, and when public IP is absent. IP and server independent. Valid optional provider/ASN remains visible. No external lookup without token (existing backend behavior).
+- Responsive changes: minmax grid tracks, shrinkable flex/grid children, wrapping long IPv6/provider strings, adaptive connection column count, mobile controls, scoped table scroll, no global overflow concealment.
+- `npm run build` passed; `npm test`: 145 passed, 0 failed, 0 skipped (141 baseline + 4 presentation tests). Node v22.16.0; deployment target 24.x.
+- `node --check tests/browser.mjs` passed. Browser suite extended for hidden provider and long IPv6/provider fixtures, widths 320–1440. Actual Chromium navigation to local server failed with `net::ERR_BLOCKED_BY_ADMINISTRATOR`, so visual overflow, browser integration, and real mobile devices are not verified. No claim that every mobile layout issue has been reproduced/resolved. Production Vercel deployment not performed.
