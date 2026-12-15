@@ -1,15 +1,15 @@
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const PHASE_LABELS = Object.freeze({
-  idle: 'KECEPATAN KONEKSI',
-  initializing: 'MENYIAPKAN PENGUJIAN',
-  ping: 'HTTP ROUND-TRIP',
-  jitter: 'VARIASI RTT HTTP',
-  download: 'DOWNLOAD',
-  upload: 'UPLOAD',
-  finalizing: 'MENYELESAIKAN',
-  completed: 'PENGUJIAN SELESAI',
-  cancelled: 'PENGUJIAN DIBATALKAN',
-  error: 'PENGUJIAN TERHENTI',
+  idle: 'Kecepatan koneksi',
+  initializing: 'Menyiapkan pengujian',
+  ping: 'RTT HTTP',
+  jitter: 'Variasi RTT HTTP',
+  download: 'Download',
+  upload: 'Upload',
+  finalizing: 'Menyiapkan hasil',
+  completed: 'Pengujian selesai',
+  cancelled: 'Dibatalkan',
+  error: 'Terhenti',
 });
 
 function ceiling(value) {

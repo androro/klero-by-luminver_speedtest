@@ -1,4 +1,4 @@
-const COLORS = Object.freeze({ download: '#a5e7bb', upload: '#aaa7f4' });
+const COLORS = Object.freeze({ download: '#a5d3b3', upload: '#a9b9dc' });
 const MAX_POINTS = 360;
 
 function axisCeiling(value) {
@@ -97,7 +97,7 @@ export class LiveGraph {
     const { width, height, pixelRatio } = this;
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const margin = { top: 15, right: 12, bottom: 23, left: 35 };
+    const margin = { top: 20, right: 16, bottom: 28, left: 44 };
     const plotWidth = Math.max(1, width - margin.left - margin.right);
     const plotHeight = Math.max(1, height - margin.top - margin.bottom);
     const maxValue = axisCeiling(Math.max(0, ...this.points.map((point) => point.mbps)) * 1.15);
@@ -109,9 +109,9 @@ export class LiveGraph {
     const y = (mbps) => margin.top + plotHeight - mbps / maxValue * plotHeight;
 
     ctx.lineWidth = 1;
-    ctx.strokeStyle = '#24322b';
-    ctx.fillStyle = '#6f8377';
-    ctx.font = '9px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.strokeStyle = '#34393d';
+    ctx.fillStyle = '#929c9c';
+    ctx.font = '11px Consolas, "Liberation Mono", monospace';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
     for (let index = 0; index <= 4; index += 1) {
@@ -126,13 +126,13 @@ export class LiveGraph {
     }
     ctx.setLineDash([]);
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#7d9384';
-    ctx.font = '8px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText('Mbps', 0, 4);
+    ctx.fillStyle = '#929c9c';
+    ctx.font = '11px Consolas, "Liberation Mono", monospace';
+    ctx.fillText('Mbps', 0, 8);
     ctx.textAlign = 'center';
     for (let index = 0; index <= 4; index += 1) {
       const seconds = minTime + duration * index / 4;
-      ctx.fillText(`${Number(seconds.toFixed(1))}s`, x(seconds), height - 7);
+      ctx.fillText(`${Number(seconds.toFixed(1))}s`, x(seconds), height - 8);
     }
 
     ctx.save();
@@ -144,8 +144,8 @@ export class LiveGraph {
       if (!series.length) continue;
       if (series.length > 1) {
         const gradient = ctx.createLinearGradient(0, margin.top, 0, margin.top + plotHeight);
-        gradient.addColorStop(0, phase === 'download' ? '#a5e7bb20' : '#aaa7f420');
-        gradient.addColorStop(1, phase === 'download' ? '#a5e7bb00' : '#aaa7f400');
+        gradient.addColorStop(0, phase === 'download' ? '#a5d3b314' : '#a9b9dc14');
+        gradient.addColorStop(1, phase === 'download' ? '#a5d3b300' : '#a9b9dc00');
         ctx.beginPath();
         ctx.moveTo(x(series[0].time), y(0));
         for (const point of series) ctx.lineTo(x(point.time), y(point.mbps));
@@ -165,14 +165,14 @@ export class LiveGraph {
         ctx.stroke();
       }
       // Browser upload progress, ACKs and completed compressed files are observed points.
-      const dots = series.filter((point, index) => point.discrete || index === series.length - 1);
+      const dots = series.filter((point, index) => point.final || index === series.length - 1 || (point.discrete && series.length <= 20));
       ctx.fillStyle = COLORS[phase];
       for (const point of dots) {
         ctx.beginPath();
         ctx.arc(x(point.time), y(point.mbps), point.final ? 4 : phase === 'upload' ? 2 : 2.5, 0, Math.PI * 2);
         ctx.fill();
         if (point.final) {
-          ctx.strokeStyle = '#f0efff';
+          ctx.strokeStyle = '#edf0ef';
           ctx.lineWidth = 1.5;
           ctx.stroke();
         }

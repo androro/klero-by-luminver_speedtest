@@ -1,6 +1,17 @@
 # Lumin Speedtest
 
-Versi **1.3.0** — indikator kualitas koneksi, tiga halaman terpisah, jenis koneksi, dan provider pada riwayat. Engine v1.2.5 (termasuk progres upload XHR dan ACK akhir) tetap dipertahankan.
+Versi **1.3.1** — penyempurnaan visual tiga halaman dengan arah instrumen jaringan graphite dan eucalyptus. Seluruh fitur v1.3.0 dan engine pengukuran v1.2.5 tetap dipertahankan.
+
+## Penyempurnaan visual (v1.3.1)
+
+- Palet graphite netral; eucalyptus untuk hasil download dan status aktif, biru lembut untuk seri upload.
+- Gauge dengan busur warna solid, tick yang terkalibrasi, tanpa glow. Grafik Canvas tetap memakai sampel nyata.
+- Grid spacing 4 px, teks antarmuka lebih terbaca, ikon garis, tombol dengan radius 8 px, fokus keyboard dan kontrol sentuh.
+- Layout fluid desktop dan mobile, penanganan teks panjang dan tabel scroll internal.
+- Label fase grafik mengikuti status: Siap, Live, Selesai, Terhenti. Tidak ada metrik fiktif atau perubahan perhitungan.
+- Audit dan batas verifikasi: `docs/TEST-REPORT.md`.
+
+Pendekatan visual diadaptasi dari [Unslop](https://heydamir.design/unslop) oleh Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), berlisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Kualitas koneksi dan riwayat (v1.3.0)
 
@@ -50,7 +61,7 @@ Jangan membuka `public/index.html` melalui `file://`, dan jangan hanya memakai s
 
 ## Fitur
 
-- Desain gelap orisinal dengan aksen eucalyptus/mint, biru, dan ungu; logo SVG mandiri.
+- Desain graphite dengan aksen eucalyptus dan seri grafik upload biru lembut; logo SVG orisinal dipertahankan.
 - Gauge SVG besar dengan skala adaptif. Angka mengikuti hasil aktual; hanya arc yang menggunakan easing.
 - Canvas throughput terhadap waktu, warna terpisah untuk download/upload, maksimal 360 titik, DPR maksimal 2, serta render berdasarkan perubahan data/ukuran.
 - Ping median, jitter HTTP, download streaming, upload dengan jumlah byte yang dikonfirmasi server.
@@ -339,11 +350,11 @@ npx vercel
 npx vercel --prod
 ```
 
-CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.3.0 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
+CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.3.1 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
 
 ### Memperbarui deployment yang sudah ada
 
-Ganti source proyek dengan isi paket 1.3.0, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.3.0 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.3.0; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
+Ganti source proyek dengan isi paket 1.3.1, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.3.1 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.3.1; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
 
 ## Pengujian
 

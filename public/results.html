@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#0b1011">
+    <meta name="theme-color" content="#121416">
     <meta name="description" content="Ukur download, upload, ping, dan variasi RTT HTTP dengan Lumin Speedtest. Ringan, transparan, dan tanpa akun.">
     <meta name="color-scheme" content="dark">
     <title>Lumin Speedtest — Riwayat</title>
@@ -46,17 +46,17 @@
 
     <main class="container">
       <section id="results" class="history-section" aria-labelledby="history-title">
-        <div class="section-heading"><div><p class="eyebrow">YOUR CONNECTION, OVER TIME</p><h2 id="history-title">Riwayat pengujian <span id="history-count" class="count-badge">0</span></h2><p>20 hasil terakhir, termasuk jenis koneksi saat mulai dan provider yang terdeteksi. Tersimpan di browser ini.</p></div><button id="clear-history" class="button button-quiet" type="button" disabled>Hapus riwayat</button></div>
+        <div class="section-heading"><div><p class="eyebrow">Hasil tersimpan</p><h2 id="history-title">Riwayat pengujian <span id="history-count" class="count-badge">0</span></h2><p>20 hasil terakhir, termasuk jenis koneksi saat mulai dan provider yang terdeteksi. Tersimpan di browser ini.</p></div><button id="clear-history" class="button button-quiet" type="button" disabled>Hapus riwayat</button></div>
         <p id="storage-notice" class="notice notice-warning" role="status" hidden></p>
         <div class="panel history-panel">
-          <div id="history-empty" class="history-empty"><span class="history-empty-icon"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg></span><div><h3>Setiap koneksi punya cerita.</h3><p>Hasil pengujian pertama Anda akan muncul di sini.</p></div><a href="/" class="text-link">Mulai pengujian <span aria-hidden="true">↗</span></a></div>
+          <div id="history-empty" class="history-empty"><span class="history-empty-icon"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg></span><div><h3>Belum ada riwayat</h3><p>Hasil pengujian pertama akan muncul di sini</p></div><a href="/" class="text-link">Mulai pengujian <span aria-hidden="true">↗</span></a></div>
           <div id="history-table" class="table-scroll" tabindex="0" role="region" aria-label="Riwayat pengujian, dapat digulir" hidden><table><caption class="sr-only">Riwayat hasil pengujian kecepatan internet</caption><thead><tr><th scope="col">Waktu</th><th scope="col"><span class="table-download">↓</span> Download <small>Mbps</small></th><th scope="col"><span class="table-upload">↑</span> Upload <small>Mbps</small></th><th scope="col">Jenis koneksi</th><th scope="col">Provider jaringan</th><th scope="col">Ping <small>ms</small></th><th scope="col">Jitter <small>ms</small></th><th scope="col"><span class="sr-only">Salin hasil</span></th></tr></thead><tbody id="history-body"></tbody></table></div>
         </div>
       </section>
 
     </main>
 
-    <footer class="site-footer container"><a class="footer-brand" href="/"><img src="/assets/logo.svg" alt="" width="22" height="22"><span>LUMIN SPEEDTEST</span></a><p>Built for a clearer connection.</p><a href="/about.html">Metode &amp; transparansi <span aria-hidden="true">↗</span></a></footer>
+    <footer class="site-footer container"><a class="footer-brand" href="/"><img src="/assets/logo.svg" alt="" width="22" height="22"><span>Lumin Speedtest</span></a><p>Pengukuran HTTP dari browser</p><a href="/about.html">Metode &amp; transparansi <span aria-hidden="true">↗</span></a></footer>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </body>
 </html>

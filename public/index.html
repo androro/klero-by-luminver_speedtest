@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#0b1011">
+    <meta name="theme-color" content="#121416">
     <meta name="description" content="Ukur download, upload, ping, dan variasi RTT HTTP dengan Lumin Speedtest. Ringan, transparan, dan tanpa akun.">
     <meta name="color-scheme" content="dark">
     <title>Lumin Speedtest — Kenali koneksi Anda</title>
@@ -26,6 +26,7 @@
       <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
       <symbol id="icon-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9S4 17 4 12V6l8-3Z"/><path d="m8 12 3 3 5-6"/></symbol>
       <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.5"/></symbol>
+      <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
       <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
       <symbol id="icon-browsing" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="17" rx="3"/><path d="M2 8h20M6 5.5h.1M9 5.5h.1M11 11l7 3-3 1-1 3-3-7Z"/></symbol>
       <symbol id="icon-gaming" viewBox="0 0 24 24"><path d="M8 6h8c3 0 4 2 5 6l1 4c.5 3-2 4-4 2l-3-3H9l-3 3c-2 2-4.5 1-4-2l1-4c1-4 2-6 5-6Z M6 11h5M8.5 8.5v5M16 10h.1M19 13h.1"/></symbol>
@@ -52,11 +53,11 @@
       <section id="speedtest" class="speedtest-section" aria-labelledby="page-title">
         <div class="page-heading">
           <div>
-            <p class="eyebrow"><span class="eyebrow-dash" aria-hidden="true"></span> CONNECTION DIAGNOSTICS</p>
-            <h1 id="page-title">Kenali kecepatan koneksi Anda<span class="heading-period">.</span></h1>
-            <p class="page-intro">Satu pengujian. Gambaran koneksi yang lebih jelas.</p>
+            <p class="eyebrow"><span class="eyebrow-dash" aria-hidden="true"></span> Pengukuran jaringan</p>
+            <h1 id="page-title">Uji kecepatan internet Anda</h1>
+            <p class="page-intro">Ukur download, upload, ping, dan jitter ke server pengujian</p>
           </div>
-          <div class="privacy-badge"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg><span>Tanpa akun.<br><strong>Hasil di perangkat Anda.</strong></span></div>
+          <div class="privacy-badge"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg><span>Tanpa akun<br><strong>Hasil tersimpan di browser</strong></span></div>
         </div>
 
         <noscript><p class="notice notice-error">Aktifkan JavaScript untuk melakukan pengujian jaringan. Semua hasil dihitung dari transfer data aktual di browser Anda.</p></noscript>
@@ -65,15 +66,12 @@
         <div class="test-layout">
           <section class="panel gauge-panel" aria-label="Kontrol pengujian kecepatan">
             <div class="panel-header gauge-panel-header">
-              <div class="panel-title"><span class="tiny-signal" aria-hidden="true"><i></i><i></i><i></i></span><h2>Speed test</h2></div>
+              <div class="panel-title"><span class="tiny-signal" aria-hidden="true"><i></i><i></i><i></i></span><h2>Pengujian</h2></div>
               <span id="phase-label" class="phase-badge">Siap</span>
             </div>
 
             <div class="gauge-wrap" data-gauge data-phase="idle">
               <svg class="speed-gauge" viewBox="0 0 340 340" role="img" aria-label="Speedometer. Belum ada pengukuran.">
-                <defs>
-                  <linearGradient id="gauge-gradient" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#62866c"/><stop offset="100%" stop-color="#b5f3cb"/></linearGradient>
-                </defs>
                 <circle class="gauge-orbit" cx="170" cy="170" r="158"/>
                 <g class="gauge-ticks" data-gauge-ticks></g>
                 <path class="gauge-track" d="M 76.66 263.34 A 132 132 0 1 1 263.34 263.34" pathLength="100"/>
@@ -87,7 +85,7 @@
                 </g>
               </svg>
               <div class="gauge-readout">
-                <span class="gauge-measure-label" data-gauge-label>KECEPATAN KONEKSI</span>
+                <span class="gauge-measure-label" data-gauge-label>Kecepatan koneksi</span>
                 <span class="gauge-value" id="gauge-value">—</span>
                 <span class="gauge-unit" id="gauge-unit">Mbps</span>
               </div>
@@ -98,8 +96,8 @@
             </div>
 
             <div class="test-state">
-              <p id="test-status" class="test-status" role="status" aria-live="polite">Siap saat Anda siap.</p>
-              <p id="test-detail" class="test-detail">Tekan GO untuk mulai mengukur koneksi.</p>
+              <p id="test-status" class="test-status" role="status" aria-live="polite">Siap mengukur</p>
+              <p id="test-detail" class="test-detail">Tekan GO untuk memulai</p>
             </div>
             <div class="test-progress">
               <progress id="progress-bar" value="0" max="100" aria-label="Tahap pengujian"></progress>
@@ -136,31 +134,31 @@
             <section class="panel graph-panel" aria-labelledby="graph-title">
               <div class="panel-header graph-panel-header"><h2 id="graph-title">Throughput rata-rata berjalan</h2><div class="graph-legend"><span id="download-legend" class="legend-download">Download</span><span id="upload-legend" class="legend-upload">Upload</span></div></div>
               <div class="graph-container"><canvas id="live-graph" aria-label="Grafik throughput download dan upload terhadap waktu" aria-describedby="graph-description graph-status">Grafik kecepatan jaringan. Nilai hasil tersedia di kartu metrik.</canvas></div>
-              <div class="graph-footer"><span id="graph-status">Menunggu transfer data</span><span class="live-label"><span aria-hidden="true"></span>LIVE</span></div>
-              <p id="graph-description" class="sr-only">Sumbu horizontal menunjukkan waktu sejak pengujian dimulai dalam detik. Sumbu vertikal menunjukkan Mbps rata-rata berjalan sejak transfer terukur pertama pada setiap fase. Download berwarna hijau dan upload berwarna ungu. Pemanasan tidak masuk hasil. File download terkompresi menghasilkan titik setelah selesai. Upload memakai progres byte browser jika tersedia (sementara), dengan titik akhir berdasarkan konfirmasi server. Tanpa progres browser, titik hanya muncul setelah konfirmasi.</p>
+              <div class="graph-footer"><span id="graph-status">Menunggu transfer data</span><span class="live-label"><span aria-hidden="true"></span><span id="graph-live-label">Siap</span></span></div>
+              <p id="graph-description" class="sr-only">Sumbu horizontal menunjukkan waktu sejak pengujian dimulai dalam detik. Sumbu vertikal menunjukkan Mbps rata-rata berjalan sejak transfer terukur pertama pada setiap fase. Download berwarna hijau dan upload berwarna biru. Pemanasan tidak masuk hasil. File download terkompresi menghasilkan titik setelah selesai. Upload memakai progres byte browser jika tersedia (sementara), dengan titik akhir berdasarkan konfirmasi server. Tanpa progres browser, titik hanya muncul setelah konfirmasi.</p>
             </section>
           </div>
         </div>
 
         <section id="connection-quality" class="panel quality-panel" aria-labelledby="quality-title">
-          <div class="panel-header"><h2 id="quality-title">Kualitas koneksi</h2><span class="quality-kicker">ESTIMASI · 0–5</span></div>
+          <div class="panel-header"><h2 id="quality-title">Kualitas koneksi</h2><span class="quality-kicker">Estimasi · 0–5</span></div>
           <div class="quality-grid" aria-live="polite">
             <article class="quality-item" data-quality="browsing"><svg class="icon quality-icon" aria-hidden="true"><use href="#icon-browsing"/></svg><h3>Browsing</h3><div class="quality-dots" role="img" aria-label="Belum diuji"><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span></div><p class="quality-rating">Belum diuji</p></article>
             <article class="quality-item" data-quality="gaming"><svg class="icon quality-icon" aria-hidden="true"><use href="#icon-gaming"/></svg><h3>Gaming</h3><div class="quality-dots" role="img" aria-label="Belum diuji"><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span></div><p class="quality-rating">Belum diuji</p></article>
             <article class="quality-item" data-quality="streaming"><svg class="icon quality-icon" aria-hidden="true"><use href="#icon-streaming"/></svg><h3>Streaming</h3><div class="quality-dots" role="img" aria-label="Belum diuji"><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span></div><p class="quality-rating">Belum diuji</p></article>
             <article class="quality-item" data-quality="videoCall"><svg class="icon quality-icon" aria-hidden="true"><use href="#icon-video-call"/></svg><h3>Video call</h3><div class="quality-dots" role="img" aria-label="Belum diuji"><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span></div><p class="quality-rating">Belum diuji</p></article>
-          </div><p class="quality-note">Estimasi Lumin dari hasil pengujian, bukan tes langsung layanan. <a href="/about.html#quality-method">Cara penilaian</a>.</p>
+          </div><p class="quality-note">Estimasi Lumin dari hasil pengujian, bukan tes langsung layanan. <a href="/about.html#quality-method">Cara penilaian</a></p>
         </section>
         <section id="connection-panel" class="panel connection-panel has-provider" aria-label="Informasi koneksi dan server" aria-live="polite">
           <div id="provider-item" class="connection-item"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-network"/></svg></span><div><h2>Provider jaringan (ASN)</h2><p id="provider-value">Belum diperiksa</p><p id="provider-meta" class="provider-meta"></p></div></div>
-          <div class="connection-item connection-ip"><span class="connection-item-icon connection-item-text" aria-hidden="true">IP</span><div><h2>Public IP</h2><p id="ip-value">Belum diperiksa</p></div></div>
+          <div class="connection-item connection-ip"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-globe"/></svg></span><div><h2>Public IP</h2><p id="ip-value">Belum diperiksa</p></div></div>
           <div class="connection-item"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-pulse"/></svg></span><div><h2>Server pengujian</h2><p id="server-value">Menunggu pemeriksaan</p></div></div>
-          <div class="connection-item connection-kind"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-network"/></svg></span><div><h2><label for="network-select">Jenis koneksi</label></h2><p id="network-value">Memeriksa…</p><select id="network-select" aria-describedby="network-hint"><option value="auto">Otomatis</option><option value="wifi">Wi-Fi</option><option value="ethernet">LAN (Ethernet)</option><option value="cellular">Seluler</option></select><p id="network-hint" class="provider-meta">Pilih manual jika tidak terdeteksi.</p></div></div>
+          <div class="connection-item connection-kind"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-network"/></svg></span><div><h2><label for="network-select">Jenis koneksi</label></h2><p id="network-value">Memeriksa…</p><select id="network-select" aria-describedby="network-hint"><option value="auto">Otomatis</option><option value="wifi">Wi-Fi</option><option value="ethernet">LAN (Ethernet)</option><option value="cellular">Seluler</option></select><p id="network-hint" class="provider-meta">Pilih manual jika tidak terdeteksi</p></div></div>
           <div class="connection-item connection-time"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg></span><div><h2>Waktu pengujian</h2><p id="test-time">Belum ada pengujian</p></div></div>
         </section>
 
         <section id="result-summary" class="result-summary" aria-labelledby="summary-title" hidden>
-          <div class="summary-copy"><span class="summary-check"><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg></span><div><h2 id="summary-title">Pengujian selesai.</h2><p id="summary-detail"></p></div></div>
+          <div class="summary-copy"><span class="summary-check"><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg></span><div><h2 id="summary-title">Pengujian selesai</h2><p id="summary-detail"></p></div></div>
           <div class="summary-actions"><button id="copy-result" class="button button-secondary" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-copy"/></svg>Copy result</button><a class="button button-secondary" href="/results.html">Lihat riwayat</a><button id="test-again" class="button button-primary" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-repeat"/></svg>Test again</button></div>
         </section>
         <details id="result-diagnostics" class="panel diagnostics-panel" hidden>
@@ -181,7 +179,7 @@
 
     </main>
 
-    <footer class="site-footer container"><a class="footer-brand" href="/"><img src="/assets/logo.svg" alt="" width="22" height="22"><span>LUMIN SPEEDTEST</span></a><p>Built for a clearer connection.</p><a href="/about.html">Metode &amp; transparansi <span aria-hidden="true">↗</span></a></footer>
+    <footer class="site-footer container"><a class="footer-brand" href="/"><img src="/assets/logo.svg" alt="" width="22" height="22"><span>Lumin Speedtest</span></a><p>Pengukuran HTTP dari browser</p><a href="/about.html">Metode &amp; transparansi <span aria-hidden="true">↗</span></a></footer>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </body>
 </html>

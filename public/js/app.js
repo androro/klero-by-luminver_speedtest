@@ -15,16 +15,16 @@ const graph = new LiveGraph($('live-graph'));
 const lifetime = new AbortController();
 const listenerOptions = { signal: lifetime.signal };
 const phases = {
-  idle: ['Siap', 'Siap saat Anda siap.', 'Tekan GO untuk mulai mengukur koneksi.'],
-  initializing: ['Initialize', 'Menyiapkan pengujian.', 'Memeriksa endpoint dan menyiapkan payload acak.'],
-  ping: ['Ping', 'Mengukur waktu respons.', 'Satu warm-up, lalu 9 sampel RTT HTTP.'],
-  jitter: ['Jitter', 'Menghitung variasi RTT.', 'Rata-rata selisih absolut antara sampel berurutan.'],
-  download: ['Download', 'Mengukur download.', 'Membaca byte transfer paralel dengan satu interval pengukuran.'],
-  upload: ['Upload', 'Mengukur upload.', 'Progres byte browser ditampilkan sementara; hasil akhir menunggu konfirmasi server.'],
-  finalizing: ['Finalizing', 'Menyiapkan ringkasan.', 'Memvalidasi seluruh hasil pengujian.'],
-  completed: ['Selesai', 'Pengujian selesai.', 'Gauge menampilkan hasil download. Semua metrik tersedia di sebelahnya.'],
-  cancelled: ['Dibatalkan', 'Pengujian dibatalkan.', 'Tidak ada hasil lengkap yang disimpan. Anda dapat mencoba lagi.'],
-  error: ['Terhenti', 'Pengujian tidak selesai.', 'Lihat pesan kegagalan di atas. Hasil parsial tidak disimpan.'],
+  idle: ['Siap', 'Siap mengukur', 'Tekan GO untuk memulai'],
+  initializing: ['Persiapan', 'Menyiapkan pengujian', 'Memeriksa endpoint dan menyiapkan payload acak.'],
+  ping: ['Ping', 'Mengukur waktu respons', 'Satu warm-up, lalu 9 sampel RTT HTTP.'],
+  jitter: ['Jitter', 'Menghitung variasi RTT', 'Rata-rata selisih absolut antara sampel berurutan.'],
+  download: ['Download', 'Mengukur download', 'Membaca byte transfer paralel dengan satu interval pengukuran.'],
+  upload: ['Upload', 'Mengukur upload', 'Progres byte browser ditampilkan sementara; hasil akhir menunggu konfirmasi server.'],
+  finalizing: ['Ringkasan', 'Menyiapkan ringkasan', 'Memvalidasi seluruh hasil pengujian.'],
+  completed: ['Selesai', 'Pengujian selesai', 'Gauge menampilkan hasil download. Semua metrik tersedia di sebelahnya.'],
+  cancelled: ['Dibatalkan', 'Pengujian dibatalkan', 'Tidak ada hasil lengkap yang disimpan. Anda dapat mencoba lagi.'],
+  error: ['Terhenti', 'Pengujian tidak selesai', 'Lihat pesan kegagalan di atas. Hasil parsial tidak disimpan.'],
 };
 let currentResult = null;
 let sessionNetwork = null;
@@ -191,7 +191,9 @@ function setState({ state, progress, message }) {
   $('test-again').disabled = running;
   $('network-select').disabled = running || startPending;
   document.querySelector('.test-layout').setAttribute('aria-busy', String(running));
-  document.querySelector('.graph-panel').classList.toggle('is-live', running && ['download', 'upload'].includes(state));
+  const graphLive = running && ['download', 'upload'].includes(state);
+  document.querySelector('.graph-panel').classList.toggle('is-live', graphLive);
+  $('graph-live-label').textContent = graphLive ? 'Live' : state === 'completed' ? 'Selesai' : ['cancelled', 'error'].includes(state) ? 'Terhenti' : 'Siap';
   for (const name of ['download', 'upload', 'ping', 'jitter']) {
     $(`${name}-card`).classList.toggle('is-active', state === name);
   }
@@ -395,7 +397,7 @@ controller.addEventListener('complete', ({ detail }) => {
     ? 'Rata-rata fase · download memakai payload setelah dekompresi · selesai'
     : `Rata-rata fase · puncak ${download.concurrencyPeak} request download / ${upload.concurrencyPeak} upload`;
   if (upload.liveProgress) $('graph-status').textContent += ' · titik akhir upload: ACK server';
-  $('summary-title').textContent = 'Pengujian selesai.';
+  $('summary-title').textContent = 'Pengujian selesai';
   $('summary-detail').textContent = `Download ${formatBytes(download.bytes)} ${applicationThroughput ? 'payload setelah dekompresi (throughput aplikasi)' : 'body HTTP'} dan upload ${formatBytes(upload.bytes)} diakui server. Total payload ${formatBytes(totalPayload)}, termasuk pemanasan ${formatBytes(warmupBytes)} yang tidak masuk hasil. Pengujian selesai dalam ${duration} detik. ${currentResult.notes.join(' ')}`;
   $('result-summary').hidden = false;
   $('copy-result').disabled = false;
