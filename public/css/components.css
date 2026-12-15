@@ -7,7 +7,6 @@
 .phase-badge { padding: 4px 8px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .gauge-wrap { --gauge-color: var(--green); position: relative; width: min(100%, 340px); aspect-ratio: 1; margin: 12px auto 0; }
 .speed-gauge { width: 100%; height: 100%; overflow: visible; }
-.gauge-orbit { fill: none; stroke: var(--border-soft); stroke-width: 1; }
 .gauge-track, .gauge-arc { fill: none; stroke-width: 9; stroke-linecap: round; }
 .gauge-track { stroke: var(--border); }
 .gauge-arc { stroke: var(--gauge-color); filter: none; }

@@ -1,8 +1,8 @@
 # Lumin Speedtest
 
-Versi **1.3.1** — penyempurnaan visual tiga halaman dengan arah instrumen jaringan graphite dan eucalyptus. Seluruh fitur v1.3.0 dan engine pengukuran v1.2.5 tetap dipertahankan.
+Versi **1.3.2** — penyempurnaan visual tiga halaman dengan arah instrumen jaringan graphite dan eucalyptus. Seluruh fitur v1.3.0 dan engine pengukuran v1.2.5 tetap dipertahankan.
 
-## Penyempurnaan visual (v1.3.1)
+## Penyempurnaan visual (v1.3.2)
 
 - Palet graphite netral; eucalyptus untuk hasil download dan status aktif, biru lembut untuk seri upload.
 - Gauge dengan busur warna solid, tick yang terkalibrasi, tanpa glow. Grafik Canvas tetap memakai sampel nyata.
@@ -350,11 +350,11 @@ npx vercel
 npx vercel --prod
 ```
 
-CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.3.1 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
+CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.3.2 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
 
 ### Memperbarui deployment yang sudah ada
 
-Ganti source proyek dengan isi paket 1.3.1, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.3.1 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.3.1; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
+Ganti source proyek dengan isi paket 1.3.2, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.3.2 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.3.2; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
 
 ## Pengujian
 
