@@ -230,3 +230,7 @@ th small { font-size: 12px; color: var(--quiet); }
 /* Readable metadata within numerical tables. */
 .history-panel td small { font-family: var(--font); font-size: 12px; color: var(--quiet); }
 .history-panel td.history-provider, .history-panel td.history-network { font-family: var(--font); }
+
+/* Compact latency readings stay within the two existing speed cards. */
+.loaded-latency { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border-soft); font-size: 12px; color: var(--muted); }
+.loaded-latency-reading { color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; max-width: 100%; }

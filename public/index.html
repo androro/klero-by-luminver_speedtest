@@ -122,7 +122,7 @@
               <div class="phase-steps" aria-hidden="true"><span data-step="ping">Latency</span><span data-step="download">Download</span><span data-step="upload">Upload</span><span data-step="completed">Selesai</span></div>
             </div>
             <div class="profile-control"><label for="test-profile">Profil pengujian</label><select id="test-profile"><option value="standard" selected>Standar · maks. 512 MB</option><option value="economy">Hemat · maks. 48 MB</option><option value="performance">Performa tinggi · maks. 1.280 MB</option></select></div>
-            <p class="gauge-footnote"><svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg><span>Tes menggunakan data internet. Maksimum <strong id="test-data-budget">512 MB</strong> payload, termasuk pemanasan; di luar overhead jaringan. Saat halaman dibuka, koneksi kembali online, halaman dipulihkan, atau GO ditekan, IP publik dapat dikirim ke <a href="https://ipinfo.io" target="_blank" rel="noopener noreferrer">IPinfo</a> atau <a href="https://ipwhois.io" target="_blank" rel="noopener noreferrer">IPWhois</a> untuk deteksi provider.</span></p>
+            <p class="gauge-footnote"><svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg><span>Kuota tes maks. <strong id="test-data-budget">512 MB</strong> (di luar overhead). IP dapat dikirim untuk deteksi provider. <a href="/about.html#privacy">Privasi</a></span></p>
           </section>
 
           <div class="telemetry-stack">
@@ -130,29 +130,27 @@
               <article class="metric-card metric-download" id="download-card">
                 <div class="metric-heading"><span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#icon-arrow-down"/></svg></span><h2 id="download-label">Download</h2></div>
                 <p class="metric-reading"><span id="download-value">—</span><span class="metric-unit">Mbps</span></p>
-                <p class="metric-detail" id="download-detail">Menunggu pengujian</p>
+                <p class="loaded-latency" title="Waktu respons saat download"><span>Download latency</span><span class="loaded-latency-reading"><span id="download-latency-value">—</span> <span class="metric-unit">ms</span></span></p>
               </article>
               <article class="metric-card metric-upload" id="upload-card">
                 <div class="metric-heading"><span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#icon-arrow-up"/></svg></span><h2>Upload</h2></div>
                 <p class="metric-reading"><span id="upload-value">—</span><span class="metric-unit">Mbps</span></p>
-                <p class="metric-detail" id="upload-detail">Menunggu pengujian</p>
+                <p class="loaded-latency" title="Waktu respons saat upload"><span>Upload latency</span><span class="loaded-latency-reading"><span id="upload-latency-value">—</span> <span class="metric-unit">ms</span></span></p>
               </article>
               <article class="metric-card metric-ping" id="ping-card">
                 <div class="metric-heading"><span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#icon-pulse"/></svg></span><h2>Ping</h2></div>
                 <p class="metric-reading"><span id="ping-value">—</span><span class="metric-unit">ms</span></p>
-                <p class="metric-detail" id="ping-detail">Median RTT HTTP</p>
               </article>
               <article class="metric-card metric-jitter" id="jitter-card">
                 <div class="metric-heading"><span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#icon-jitter"/></svg></span><h2>Jitter</h2></div>
                 <p class="metric-reading"><span id="jitter-value">—</span><span class="metric-unit">ms</span></p>
-                <p class="metric-detail" id="jitter-detail">Variasi RTT HTTP</p>
               </article>
             </section>
 
             <section class="panel graph-panel" aria-labelledby="graph-title">
-              <div class="panel-header graph-panel-header"><h2 id="graph-title">Throughput rata-rata berjalan</h2><div class="graph-legend"><span id="download-legend" class="legend-download">Download</span><span id="upload-legend" class="legend-upload">Upload</span></div></div>
+              <div class="panel-header graph-panel-header"><h2 id="graph-title">Grafik kecepatan</h2><div class="graph-legend"><span id="download-legend" class="legend-download">Download</span><span id="upload-legend" class="legend-upload">Upload</span></div></div>
               <div class="graph-container"><canvas id="live-graph" aria-label="Grafik throughput download dan upload terhadap waktu" aria-describedby="graph-description graph-status">Grafik kecepatan jaringan. Nilai hasil tersedia di kartu metrik.</canvas></div>
-              <div class="graph-footer"><span id="graph-status">Menunggu transfer data</span><span class="live-label"><span aria-hidden="true"></span><span id="graph-live-label">Siap</span></span></div>
+              <div class="graph-footer"><span id="graph-status">Belum ada pengujian</span><span class="live-label"><span aria-hidden="true"></span><span id="graph-live-label">Siap</span></span></div>
               <p id="graph-description" class="sr-only">Sumbu horizontal menunjukkan waktu sejak pengujian dimulai dalam detik. Sumbu vertikal menunjukkan Mbps rata-rata berjalan sejak transfer terukur pertama pada setiap fase. Download berwarna hijau dan upload berwarna biru. Pemanasan tidak masuk hasil. File download terkompresi menghasilkan titik setelah selesai. Upload memakai progres byte browser jika tersedia (sementara), dengan titik akhir berdasarkan konfirmasi server. Tanpa progres browser, titik hanya muncul setelah konfirmasi.</p>
             </section>
           </div>
@@ -168,7 +166,7 @@
           </div><p class="quality-note">Estimasi KLERO dari hasil pengujian, bukan tes langsung layanan. <a href="/about.html#quality-method">Cara penilaian</a></p>
         </section>
         <section id="connection-panel" class="panel connection-panel has-provider" aria-label="Informasi koneksi dan server" aria-live="polite">
-          <div id="provider-item" class="connection-item"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-network"/></svg></span><div><h2>Provider jaringan (ASN)</h2><p id="provider-value">Belum diperiksa</p><p id="provider-meta" class="provider-meta"></p></div></div>
+          <div id="provider-item" class="connection-item"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-network"/></svg></span><div><h2>Penyedia internet</h2><p id="provider-value">Belum diperiksa</p><p id="provider-meta" class="provider-meta"></p></div></div>
           <div class="connection-item connection-ip"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-globe"/></svg></span><div><h2>Public IP</h2><p id="ip-value">Belum diperiksa</p></div></div>
           <div class="connection-item"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-pulse"/></svg></span><div><h2>Server pengujian</h2><p id="server-value">Menunggu pemeriksaan</p></div></div>
           <div class="connection-item connection-kind"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-network"/></svg></span><div><h2><label for="network-select">Jenis koneksi</label></h2><p id="network-value">Memeriksa…</p><select id="network-select" aria-describedby="network-hint"><option value="auto">Otomatis</option><option value="wifi">Wi-Fi</option><option value="ethernet">LAN (Ethernet)</option><option value="cellular">Seluler</option></select><p id="network-hint" class="provider-meta">Pilih manual jika tidak terdeteksi</p></div></div>
@@ -180,9 +178,10 @@
           <div class="summary-actions"><button id="copy-result" class="button button-secondary" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-copy"/></svg>Copy result</button><a class="button button-secondary" href="/results.html">Lihat riwayat</a><button id="test-again" class="button button-primary" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-repeat"/></svg>Test again</button></div>
         </section>
         <details id="result-diagnostics" class="panel diagnostics-panel" hidden>
-          <summary>Rincian transfer <span>Interval, request paralel, dan byte aktual</span></summary>
+          <summary>Detail teknis <span>Opsional</span></summary>
           <div class="diagnostics-content">
             <p id="diagnostics-method">Setiap fase memakai satu interval bersama: dari peluncuran request terukur pertama sampai respons terakhir selesai. Waktu request yang tumpang tindih tidak dijumlahkan sebagai pembagi Mbps. Pemanasan ditampilkan terpisah.</p>
+            <p id="diagnostics-notes" class="diagnostics-help" hidden></p>
             <div id="diagnostics-phases" class="diagnostics-phases"></div>
             <div class="diagnostics-table-heading"><h3>Jejak setiap request</h3><button id="copy-diagnostics" class="button button-quiet" type="button">Salin rincian JSON</button></div>
             <p id="diagnostics-table-description" class="diagnostics-help">Mulai dan selesai dihitung dari awal fase masing-masing. Baris pemanasan memakai intervalnya sendiri. Header adalah waktu sampai header respons diterima; pada upload waktu ini juga mencakup pengiriman payload. Baca server adalah waktu baca body pada handler, bukan waktu transfer dari browser.</p>
@@ -192,7 +191,7 @@
             <p class="diagnostics-help">Pemanasan tetap memakai kuota data. Batas profil dihitung dari payload download setelah dekompresi dan payload upload, termasuk pemanasan. Ukuran trafik jaringan dapat berbeda. Beberapa request dapat berbagi koneksi HTTP/2 atau HTTP/3.</p>
           </div>
         </details>
-        <p class="measurement-note">Hasil mencerminkan koneksi HTTP dari browser ke infrastruktur pengujian. Kondisi Wi-Fi, perangkat, dan server dapat memengaruhi hasil. <a href="/about.html">Lihat metode pengukuran <span aria-hidden="true">↗</span></a></p>
+        <p class="measurement-note">Hasil dapat berbeda tergantung koneksi, perangkat, dan server. <a href="/about.html">Lihat metode pengukuran <span aria-hidden="true">↗</span></a></p>
       </section>
 
     </main>

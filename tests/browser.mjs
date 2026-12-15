@@ -42,7 +42,7 @@ try {
     }
   });
   page.on('requestfinished', request => outstanding.delete(request));
-  page.on('requestfailed', request => { outstanding.delete(request); failed.push(request.failure()?.errorText); });
+  page.on('requestfailed', request => { outstanding.delete(request); if (!new URL(request.url()).searchParams.has('loaded')) failed.push(request.failure()?.errorText); });
   await page.goto(origin);
   await page.waitForFunction(() => document.getElementById('connection-status').textContent === 'Perangkat online');
   assert.equal(await page.locator('#download-value').textContent(), '—');
@@ -117,7 +117,7 @@ try {
   if (liveSamples.length) {
     assert.ok(liveSamples.every(s => s.confirmedBytes <= s.bytes));
     assert.equal(uploadGraphSamples.at(-1).final, true);
-    assert.match(await page.locator('#upload-legend').textContent(), /progres browser/);
+    assert.equal(await page.locator('#upload-legend').textContent(), 'Upload');
   }
   check('Live upload samples and final ACK agree with graph labels and persisted result', { liveSamples: liveSamples.length });
 
@@ -137,6 +137,11 @@ try {
     assert.ok(detail.requestDurationSumMs > detail.durationMs, 'real browser requests must overlap');
   }
   assert.equal(result.details.pingSamples.length, 9);
+  for (const phase of ['download', 'upload']) {
+    const latency = result.details.loadedLatency[phase];
+    assert.ok(latency.value === null || latency.samples.length >= 2);
+    assert.ok(await page.locator(`#${phase}-latency-value`).isVisible());
+  }
   assert.equal(result.server.platform, 'local');
   report.result = { ...result, note: 'Local-loopback transfer evidence, not internet capacity.' };
   check('Complete real HTTP browser test, server-confirmed upload, persisted result, no console/network errors');
@@ -155,8 +160,9 @@ try {
   }
   await page.click('#copy-result');
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  assert.ok(copied.includes('KLERO by LuminVer') && copied.includes('Jitter HTTP'));
-  assert.ok(copied.includes('interval bersama') && copied.includes('Pemanasan:'));
+  assert.ok(copied.includes('KLERO by LuminVer') && copied.includes('Jitter:'));
+  assert.ok(copied.includes('Download latency:') && copied.includes('Upload latency:'));
+  assert.doesNotMatch(copied, /interval bersama|ACK|Pemanasan:/);
   check('Copy completed result');
   await page.click('#copy-diagnostics');
   const diagnosticCopy = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
@@ -208,7 +214,8 @@ try {
   await page.route('**/api/ping?*', route => route.fulfill({ status: 503, contentType: 'application/json', body: '{"status":"error"}' }));
   await page.click('#start-test');
   await page.waitForSelector('#error-notice:not([hidden])');
-  assert.match(await page.locator('#error-message').textContent(), /503/);
+  assert.match(await page.locator('#error-message').textContent(), /Pengujian gagal/);
+  assert.match(await page.locator('#error-message').getAttribute('title'), /503/);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('lumin-speedtest:history:v1')).length), 1);
   assert.equal(await page.locator('#result-summary').isVisible(), false);
   check('HTTP failure is visible and does not create a completed result', { expectedConsoleErrors: errors.length - errorsBeforeFailure });

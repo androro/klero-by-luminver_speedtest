@@ -1,3 +1,4 @@
+import { summarizeLoadedLatency } from './loaded-latency.js';
 import { sanitizeNetwork, sanitizeProvider, networkLabel, providerLabel } from './network-context.js';
 import { qualityScores, QUALITY_LABELS } from './quality.js';
 import { formatBytes, formatDate, formatNumber } from './utils.js';
@@ -171,6 +172,9 @@ export function validateResult(value) {
       };
     } else if (parallel) return null;
   }
+  if (value.details?.loadedLatency && typeof value.details.loadedLatency === 'object') {
+    result.details.loadedLatency = Object.fromEntries(['download', 'upload'].map(phase => [phase, summarizeLoadedLatency(value.details.loadedLatency[phase]?.samples)]));
+  }
   result.details.pingSamples = Array.isArray(value.details?.pingSamples) ? value.details.pingSamples.filter(isNumber).slice(0, 20) : [];
   result.details.elapsedMs = isNumber(value.details?.elapsedMs) ? value.details.elapsedMs : null;
   result.details.warmupDiscarded = value.details?.warmupDiscarded === true;
@@ -242,6 +246,7 @@ export function formatResultText(result) {
     `Upload: ${formatNumber(result.upload)} Mbps`,
     `Ping HTTP (median): ${formatNumber(result.ping)} ms`,
     `Jitter HTTP (rata-rata |ΔRTT|): ${formatNumber(result.jitter)} ms`,
+    ...(result.details?.loadedLatency ? ['download', 'upload'].map(phase => `${phase === 'download' ? 'Download' : 'Upload'} latency: ${Number.isFinite(result.details.loadedLatency[phase]?.value) ? formatNumber(result.details.loadedLatency[phase].value) + ' ms' : 'Tidak tersedia'}`) : []),
     `Jenis koneksi saat mulai: ${result.network ? networkLabel(result.network) : "Tidak tercatat"}`,
     `Provider: ${result.provider ? providerLabel(result.provider) : "Tidak tercatat"}`,
     `Server: ${result.server?.name || 'Tidak tersedia'}${result.server?.region ? ` / ${result.server.region}` : ''}`,
@@ -293,5 +298,20 @@ async function copyText(text) {
   if (!copied) throw new Error('Browser menolak clipboard. Izinkan akses clipboard atau gunakan HTTPS.');
 }
 
-export function copyResult(result) { return copyText(formatResultText(result)); }
+export function formatPublicResultText(result) {
+  const latency = phase => Number.isFinite(result.details?.loadedLatency?.[phase]?.value) ? `${formatNumber(result.details.loadedLatency[phase].value)} ms` : 'Tidak tersedia';
+  const scores = qualityScores(result);
+  return [
+    'KLERO by LuminVer', `Waktu: ${formatDate(result.timestamp)}`,
+    `Download${result.details?.download?.byteBasis === 'decoded-body' ? ' aplikasi' : ''}: ${formatNumber(result.download)} Mbps`,
+    `Upload: ${formatNumber(result.upload)} Mbps`, `Ping: ${formatNumber(result.ping)} ms`, `Jitter: ${formatNumber(result.jitter)} ms`,
+    `Download latency: ${latency('download')}`, `Upload latency: ${latency('upload')}`,
+    `Jenis koneksi: ${result.network ? networkLabel(result.network) : 'Tidak tercatat'}`,
+    `Provider: ${result.provider ? providerLabel(result.provider) : 'Tidak tercatat'}`,
+    `Server: ${result.server?.name || 'Tidak tersedia'}${result.server?.region ? ' / ' + result.server.region : ''}`,
+    ...(scores ? [`Estimasi kualitas: Browsing ${scores.browsing}/5 · Gaming ${scores.gaming}/5 · Streaming ${scores.streaming}/5 · Video call ${scores.videoCall}/5`] : []),
+    ...(result.server?.platform === 'local' ? ['Pengujian lokal, bukan koneksi internet.'] : []),
+  ].join('\n');
+}
+export function copyResult(result) { return copyText(formatPublicResultText(result)); }
 export function copyDiagnostics(result) { return copyText(formatDiagnosticsJSON(result)); }

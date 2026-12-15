@@ -2,7 +2,15 @@
 
 **Internet Speed Test · Test your connection.**
 
-Developer: Lumin Vertikal Studio. Versi **1.3.3** — rebranding dari rilis 1.3.2; desain graphite/eucalyptus dan seluruh engine dipertahankan.
+Developer: Lumin Vertikal Studio. Versi **1.3.4** — tampilan sederhana dan latency saat download/upload. Identitas KLERO by LuminVer dan engine throughput dipertahankan.
+
+## Tampilan sederhana dan latency saat transfer (1.3.4)
+
+- Halaman utama dan salinan hasil tidak lagi menampilkan ACK, jumlah request, byte body, atau rincian pemanasan. Detail teknis tetap tersedia melalui panel opsional dan JSON. Pemberitahuan penggunaan kuota dan pengiriman IP dipersingkat; penjelasan lengkap tersedia di About.
+- Download latency dan upload latency: median RTT HTTP ke `/api/ping` ketika fase transfer terukur berjalan, tidak termasuk pemanasan. Probe pertama dijadwalkan 150 ms setelah fase dimulai, maksimal 16 percobaan per fase, jarak 750 ms setelah tiap percobaan, timeout 3 detik. Minimal dua sampel positif selesai sebelum akhir fase. Jika sampel kurang, tampilkan —. Probe yang masih aktif dibatalkan saat fase berakhir.
+- Probe menambah sedikit trafik dan dapat memengaruhi kondisi jaringan; bukan ping ICMP atau latency ke server aplikasi tertentu. Download dan upload latency diukur menuju endpoint ping, yang dapat berbeda dari edge CDN download. Byte probe tidak dimasukkan dalam pembilang throughput dan durasi transfer tidak ditambah dengan waktu probe setelah fase selesai. Tidak ada perubahan API, budget payload, algoritme throughput, atau konfigurasi Vercel.
+- Riwayat menyimpan sampel latency baru, tanpa mengarang nilai untuk hasil lama. Skor kualitas tetap menggunakan metrik sebelumnya.
+
 
 ## Identitas dan kompatibilitas
 
@@ -360,11 +368,11 @@ npx vercel
 npx vercel --prod
 ```
 
-CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.3.3 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
+CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.3.4 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
 
 ### Memperbarui deployment yang sudah ada
 
-Ganti source proyek dengan isi paket 1.3.3, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.3.3 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.3.3; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
+Ganti source proyek dengan isi paket 1.3.4, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.3.4 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.3.4; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
 
 ## Pengujian
 

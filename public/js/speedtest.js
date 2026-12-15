@@ -1,3 +1,4 @@
+import { measureWithLoadedLatency } from './loaded-latency.js';
 import { providerSnapshot, sanitizeNetwork } from './network-context.js';
 import { measurePing } from './ping.js';
 import { measureDownload } from './download.js';
@@ -151,8 +152,8 @@ export class SpeedtestController extends EventTarget {
       };
 
       this.transition('download', 25);
-      const download = await measureDownload({
-        ...profile.download, ...this.options.download, signal,
+      const { measurement: download, latency: downloadLatency } = await measureWithLoadedLatency('download', onMeasuredStart => measureDownload({
+        ...profile.download, ...this.options.download, signal, onMeasuredStart,
         onSample: data => sample('download', data),
         onWarmup: data => throughputWarmup('download', data),
         onConcurrencyChange: data => concurrencyChange('download', data),
@@ -160,7 +161,8 @@ export class SpeedtestController extends EventTarget {
           throwIfAborted(signal);
           this.emit('downloadprogress', data);
         },
-      });
+      }), { signal, enabled: this.options.loadedLatency === true });
+      this.emit('loadedlatency', { phase: 'download', latency: downloadLatency });
       this.emit('metric', { name: 'download', value: download.value, details: download });
       if (!download.streaming) warn('Browser memakai pembacaan download penuh; grafik diperbarui setelah tiap file selesai.');
       if (download.compressionDetected) warn('CDN mengompresi payload download; titik kecepatan untuk file terkompresi diperbarui setelah file selesai.');
@@ -168,13 +170,14 @@ export class SpeedtestController extends EventTarget {
       durationNote('download', download);
 
       this.transition('upload', 60);
-      const upload = await measureUpload({
-        ...profile.upload, ...this.options.upload, signal, payload, maxRequestBytes: info.limits.uploadMaxBytes,
+      const { measurement: upload, latency: uploadLatency } = await measureWithLoadedLatency('upload', onMeasuredStart => measureUpload({
+        ...profile.upload, ...this.options.upload, signal, onMeasuredStart, payload, maxRequestBytes: info.limits.uploadMaxBytes,
         onSample: data => sample('upload', data),
         onWarmup: data => throughputWarmup('upload', data),
         onConcurrencyChange: data => concurrencyChange('upload', data),
         onActivity: data => this.emit('uploadactivity', data),
-      });
+      }), { signal, enabled: this.options.loadedLatency === true });
+      this.emit('loadedlatency', { phase: 'upload', latency: uploadLatency });
       this.emit('metric', { name: 'upload', value: upload.value, details: upload });
       durationNote('upload', upload);
 
@@ -188,6 +191,7 @@ export class SpeedtestController extends EventTarget {
         network: networkAtStart, provider: providerSnapshot(info.client),
         details: {
           download, upload, pingSamples: ping.samples,
+          ...(this.options.loadedLatency === true ? { loadedLatency: { download: downloadLatency, upload: uploadLatency } } : {}),
           elapsedMs: performance.now() - session.started, warmupDiscarded: true,
           method: 'http-rtt-and-sustained-http-v4', profile: profileName,
         },

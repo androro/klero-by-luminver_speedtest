@@ -2,8 +2,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const PHASE_LABELS = Object.freeze({
   idle: 'Kecepatan koneksi',
   initializing: 'Menyiapkan pengujian',
-  ping: 'RTT HTTP',
-  jitter: 'Variasi RTT HTTP',
+  ping: 'Ping',
+  jitter: 'Jitter',
   download: 'Download',
   upload: 'Upload',
   finalizing: 'Menyiapkan hasil',

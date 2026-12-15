@@ -1,5 +1,5 @@
 import './static-page.js';
-import { clearHistory, copyResult, HISTORY_KEY, loadHistory, isParallelMethod } from './results.js';
+import { clearHistory, copyResult, HISTORY_KEY, loadHistory } from './results.js';
 import { networkLabel, providerLabel } from './network-context.js';
 import { formatDate, formatNumber } from './utils.js';
 const $ = id => document.getElementById(id);
@@ -38,17 +38,14 @@ function renderHistory(state) {
       tag.textContent = ' · Lokal';
       dateCell.append(tag);
     }
-    const method = document.createElement('small');
-    method.textContent = isParallelMethod(result.details?.method) ? `Paralel adaptif${result.details.profile ? ' · ' + result.details.profile : ''}` : 'Berurutan · versi sebelumnya';
-    dateCell.append(document.createElement('br'), method);
     row.append(dateCell);
     for (const name of ['download', 'upload', 'ping', 'jitter']) {
       const cell = document.createElement('td');
       cell.textContent = formatNumber(result[name]);
       if (name === 'download' || name === 'upload') cell.className = `table-${name}`;
-      if (name === 'download' && result.details?.download?.byteBasis) {
+      if (name === 'download' && result.details?.download?.byteBasis === 'decoded-body') {
         const basis = document.createElement('small');
-        basis.textContent = result.details.download.byteBasis === 'decoded-body' ? 'payload setelah dekompresi' : 'body HTTP';
+        basis.textContent = 'Download aplikasi';
         cell.append(document.createElement('br'), basis);
       }
       row.append(cell);
@@ -59,6 +56,11 @@ function renderHistory(state) {
       cell.textContent = value;
       // Insert before latency columns, matching the table header.
       row.insertBefore(cell, row.children[key === 'network' ? 3 : 4]);
+    }
+    for (const phase of ['download', 'upload']) {
+      const cell = document.createElement('td');
+      cell.textContent = formatNumber(result.details?.loadedLatency?.[phase]?.value);
+      row.append(cell);
     }
     const action = document.createElement('td');
     const button = document.createElement('button');

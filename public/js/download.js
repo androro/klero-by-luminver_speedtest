@@ -115,7 +115,7 @@ export async function measureDownload({
   signal, targetMs = 12_000, timeoutMs = 25_000,
   maxBytes = 256_000_000, maxRequests = 64, initialConcurrency = 2, maxConcurrency = 8,
   adaptive = true, warmup = true, onSample = () => {}, onProgress = () => {},
-  onWarmup = () => {}, onConcurrencyChange = () => {},
+  onWarmup = () => {}, onConcurrencyChange = () => {}, onMeasuredStart = () => {},
 } = {}) {
   throwIfAborted(signal);
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0 || !Number.isSafeInteger(maxRequests) || maxRequests < 0 ||
@@ -216,7 +216,7 @@ export async function measureDownload({
     signal, targetMs, maxBytes: maxBytes - warmupResult.bytes,
     maxRequests: maxRequests - warmupResult.requests,
     initialConcurrency: Math.min(initialConcurrency, poolMax), maxConcurrency: poolMax, adaptive,
-    onStart: ({ startedAt }) => { phaseStartedAt = startedAt; lastActivityAt = startedAt; },
+    onStart: ({ startedAt }) => { phaseStartedAt = startedAt; lastActivityAt = startedAt; onMeasuredStart(startedAt); },
     onConcurrencyChange: event => { currentConcurrency = event.concurrency; onConcurrencyChange(event); },
     chooseTask: ({ remainingBytes, requestIndex, elapsedMs }) => {
       const preferred = DOWNLOAD_PAYLOADS[Math.min(requestIndex + warmupResult.requests, DOWNLOAD_PAYLOADS.length - 1)];

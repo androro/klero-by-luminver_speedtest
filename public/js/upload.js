@@ -139,7 +139,7 @@ export async function measureUpload({
   targetMs = 10_000, timeoutMs = 25_000, maxBytes = 256_000_000,
   maxRequests = 80, initialConcurrency = 2, maxConcurrency = 8,
   adaptive = true, warmup = true, onWarmup = () => {}, onSample = () => {},
-  onConcurrencyChange = () => {}, onActivity = () => {}, sustained = false, calibrate = false,
+  onConcurrencyChange = () => {}, onActivity = () => {}, onMeasuredStart = () => {}, sustained = false, calibrate = false,
 } = {}) {
   throwIfAborted(signal);
   if (!(payload instanceof Blob) || payload.size < 1) throw new TestError('Payload upload belum siap.', 'INVALID_PAYLOAD');
@@ -261,7 +261,7 @@ export async function measureUpload({
       pendingProgress.set(context.requestId, loaded);
       if (phaseStartedAt !== null) emitSample({ ...activity, durationMs: performance.now() - phaseStartedAt });
     }),
-    onStart: ({ startedAt }) => { phaseStartedAt = startedAt; },
+    onStart: ({ startedAt }) => { phaseStartedAt = startedAt; onMeasuredStart(startedAt); },
     onConcurrencyChange,
     onTransfer: (report, state) => {
       pendingProgress.delete(report.requestId);
