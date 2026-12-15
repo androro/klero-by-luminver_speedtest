@@ -1,4 +1,4 @@
-import { detectNetwork, networkLabel } from './network-context.js';
+import { detectNetwork, networkPresentation, loadNetworkPreference, saveNetworkPreference } from './network-context.js';
 import { renderQuality } from './quality.js';
 import { SpeedtestController, TEST_PROFILES, fetchConnectionInfo } from './speedtest.js';
 import { createConnectionPreview } from './connection-preview.js';
@@ -28,6 +28,8 @@ const phases = {
 };
 let currentResult = null;
 let sessionNetwork = null;
+let previewClient = null;
+let networkPreference = loadNetworkPreference();
 let toastTimer;
 let lastState = 'idle';
 let infoNotes = [];
@@ -140,9 +142,24 @@ function setConnectionStatus() {
   if (offline && controller.running) controller.cancel('Koneksi perangkat terputus. Pengujian dibatalkan.');
 }
 
+// Reveal measurement surfaces only when a test is active or has completed.
+function updateTestView(state) {
+  const active = !['idle', 'cancelled', 'error'].includes(state);
+  const complete = state === 'completed';
+  const telemetry = document.querySelector('.telemetry-stack');
+  const revealGraph = active && telemetry.hidden;
+  document.querySelector('.test-layout').classList.toggle('is-compact', !active);
+  document.querySelector('.page-heading').hidden = !active;
+  telemetry.hidden = !active;
+  $('connection-quality').hidden = !complete;
+  document.querySelector('.measurement-note').hidden = !complete;
+  if (revealGraph) graph.resize();
+}
+
 function resetTest() {
   currentResult = null;
   renderQuality($('connection-quality'), null);
+  updateTestView('initializing');
   infoNotes = [];
   $('result-summary').hidden = true;
   $('result-diagnostics').hidden = true;
@@ -173,6 +190,7 @@ function resetTest() {
 
 function setState({ state, progress }) {
   const changed = state !== lastState;
+  if (changed) updateTestView(state);
   const [label, status, detail] = phases[state] || phases.idle;
   $('phase-label').textContent = label;
   $('progress-bar').value = progress;
@@ -194,7 +212,7 @@ function setState({ state, progress }) {
   $('cancel-test').hidden = !running;
   $('cancel-test').disabled = false;
   $('test-again').disabled = running;
-  $('network-select').disabled = running || startPending;
+  setNetworkControlsDisabled(running || startPending);
   document.querySelector('.test-layout').setAttribute('aria-busy', String(running));
   const graphLive = running && ['download', 'upload'].includes(state);
   document.querySelector('.graph-panel').classList.toggle('is-live', graphLive);
@@ -227,10 +245,10 @@ async function startTest() {
   if (controller.running || startPending) return;
   startPending = true;
   const profile = profileSelect.value;
-  sessionNetwork = detectNetwork($('network-select').value);
-  $('network-value').textContent = networkLabel(sessionNetwork);
-  $('network-select').disabled = true;
-  $('network-hint').textContent = 'Jenis koneksi saat tes dimulai.';
+  sessionNetwork = detectNetwork(networkPreference);
+  renderNetwork(sessionNetwork);
+  closeNetworkEditor();
+  setNetworkControlsDisabled(true);
   profileSelect.disabled = true;
   resetTest();
   let started = false;
@@ -260,9 +278,13 @@ async function startTest() {
   } finally {
     startPending = false;
     profileSelect.disabled = false;
-    $('network-select').disabled = false;
+    setNetworkControlsDisabled(false);
+    updateNetworkPreview();
     setConnectionStatus();
-    if (!started) refreshConnectionPreview();
+    if (!started) {
+      updateTestView('idle');
+      refreshConnectionPreview();
+    }
   }
 }
 
@@ -276,6 +298,7 @@ controller.addEventListener('throughputwarmup', ({ detail }) => {
   }
 }, listenerOptions);
 function renderConnectionInfo(detail) {
+  previewClient = detail.client ?? null;
   const view = connectionPresentation(detail);
   $('provider-item').hidden = !view.hasProvider;
   $('connection-panel').classList.toggle('has-provider', view.hasProvider);
@@ -284,13 +307,16 @@ function renderConnectionInfo(detail) {
   $('ip-value').textContent = view.ip;
   $('server-value').textContent = view.server;
   $('server-value').title = 'Ping dan upload menuju server ini. Download memakai file statis yang dapat dilayani dari edge CDN berbeda.';
+  updateNetworkPreview();
 }
 function renderConnectionStatus(message) {
+  previewClient = null;
   $('provider-item').hidden = false;
   $('connection-panel').classList.add('has-provider');
   $('provider-value').textContent = message;
   $('provider-meta').textContent = '';
   for (const id of ['ip-value', 'server-value']) $(id).textContent = message;
+  updateNetworkPreview();
 }
 const connectionPreview = createConnectionPreview({
   load: fetchConnectionInfo,
@@ -308,6 +334,8 @@ function refreshConnectionPreview() {
   void connectionPreview.refresh();
 }
 controller.addEventListener('info', ({ detail }) => {
+  sessionNetwork = detail.network;
+  renderNetwork(sessionNetwork);
   if (navigator.onLine !== false) renderConnectionInfo(detail);
   if (detail.server.platform === 'local') infoNotes.push('Tes lokal mengukur jalur ke server development; deploy ke Vercel untuk menguji melalui internet.');
 }, listenerOptions);
@@ -420,17 +448,46 @@ function legacyRoute() {
   if (location.hash === '#results') location.replace('/results.html');
   else if (location.hash === '#about') location.replace('/about.html');
 }
-function updateNetworkPreview() {
-  if (controller.running || startPending || currentResult) return;
-  $('network-value').textContent = networkLabel(detectNetwork($('network-select').value));
+function renderNetwork(network) {
+  const view = networkPresentation(network);
+  $('network-value').textContent = view.label;
+  $('network-hint').textContent = view.hint;
 }
-$('network-select').addEventListener('change', () => {
-  if (!controller.running && !startPending) {
-    if (!currentResult) $('network-value').textContent = networkLabel(detectNetwork($('network-select').value));
-    $('network-hint').textContent = currentResult ? 'Pilihan untuk tes berikutnya; riwayat tidak berubah.' : 'Pilih manual jika tidak terdeteksi.';
-  }
+function updateNetworkPreview() {
+  if (controller.running || startPending) return;
+  renderNetwork(detectNetwork(networkPreference, navigator, previewClient));
+}
+function setNetworkControlsDisabled(disabled) {
+  $('network-select').disabled = disabled;
+  $('network-edit').disabled = disabled;
+}
+function closeNetworkEditor() {
+  $('network-select').hidden = true;
+  $('network-edit').setAttribute('aria-expanded', 'false');
+}
+$('network-select').value = networkPreference;
+$('network-edit').addEventListener('click', () => {
+  if (controller.running || startPending) return;
+  if (!$('network-select').hidden) { closeNetworkEditor(); return; }
+  $('network-select').hidden = false;
+  $('network-edit').setAttribute('aria-expanded', 'true');
+  $('network-select').focus();
 }, listenerOptions);
-navigator.connection?.addEventListener?.('change', updateNetworkPreview, listenerOptions);
+$('network-select').addEventListener('change', () => {
+  if (controller.running || startPending) return;
+  networkPreference = $('network-select').value;
+  const persisted = saveNetworkPreference(networkPreference);
+  updateNetworkPreview();
+  closeNetworkEditor();
+  $('network-edit').focus({ preventScroll: true });
+  if (!persisted) showToast('Pilihan berlaku untuk halaman ini saja.');
+}, listenerOptions);
+$('network-select').addEventListener('keydown', event => {
+  if (event.key === 'Escape') { closeNetworkEditor(); $('network-edit').focus(); }
+}, listenerOptions);
+for (const connection of new Set([navigator.connection, navigator.mozConnection, navigator.webkitConnection])) {
+  connection?.addEventListener?.('change', updateNetworkPreview, listenerOptions);
+}
 window.addEventListener('hashchange', legacyRoute, listenerOptions);
 legacyRoute();
 setConnectionStatus();

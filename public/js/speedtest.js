@@ -1,5 +1,5 @@
 import { measureWithLoadedLatency } from './loaded-latency.js';
-import { providerSnapshot, sanitizeNetwork } from './network-context.js';
+import { providerSnapshot, sanitizeNetwork, resolveNetworkAtStart } from './network-context.js';
 import { measurePing } from './ping.js';
 import { measureDownload } from './download.js';
 import { measureUpload, createUploadPayload, UPLOAD_MAX_BYTES } from './upload.js';
@@ -80,7 +80,7 @@ export class SpeedtestController extends EventTarget {
     if (this.running) throw new TestError('Satu pengujian sedang berjalan.', 'BUSY');
     if (!Object.hasOwn(TEST_PROFILES, profileName)) throw new TestError('Profil tidak valid.', 'INVALID_OPTIONS');
     const profile = TEST_PROFILES[profileName];
-    const networkAtStart = sanitizeNetwork(network);
+    let networkAtStart = sanitizeNetwork(network);
     const session = { controller: new AbortController(), started: performance.now(), timestamp: new Date().toISOString() };
     this.#session = session;
     const signal = session.controller.signal;
@@ -107,7 +107,8 @@ export class SpeedtestController extends EventTarget {
         warn(`Informasi koneksi tidak tersedia: ${error.message}`);
       }
       throwIfAborted(signal);
-      this.emit('info', info);
+      networkAtStart = resolveNetworkAtStart(networkAtStart, info.client);
+      this.emit('info', { ...info, network: networkAtStart });
       payload = createUploadPayload(info.limits.uploadMaxBytes);
       throwIfAborted(signal);
 

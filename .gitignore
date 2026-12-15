@@ -8,3 +8,6 @@ test-results/
 playwright-report/
 *.log
 .DS_Store
+
+# Fontsource assets generated locally or during Vercel build
+/public/assets/fonts/

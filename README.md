@@ -2,7 +2,23 @@
 
 **Internet Speed Test · Test your connection.**
 
-Developer: Lumin Vertikal Studio. Versi **1.3.4** — tampilan sederhana dan latency saat download/upload. Identitas KLERO by LuminVer dan engine throughput dipertahankan.
+Developer: Lumin Vertikal Studio. Versi **1.3.7** — tipografi Geist pada seluruh antarmuka. Identitas KLERO by LuminVer dan engine throughput dipertahankan.
+
+## Tipografi Geist (1.3.7)
+
+Geist Variable untuk antarmuka, wordmark dan angka utama; Geist Mono Variable untuk skala, satuan, label grafik dan angka riwayat yang sebelumnya monospace. Fontsource memasang font berlisensi SIL OFL 1.1 sebagai dua dependency build, bukan library runtime. `npm run fonts:prepare` menyalin stylesheet normal, file yang dirujuknya, dan lisensi ke `public/assets/fonts/`. Build, dev, start, dan browser QA menyiapkan aset secara otomatis. Font disajikan dari origin KLERO, tanpa CDN font eksternal atau perubahan CSP. Fallback system font tetap tersedia. Sumber: https://fontsource.org/fonts/geist/about dan https://fontsource.org/fonts/geist-mono/about. Tidak ada perubahan engine, API, konfigurasi Vercel, atau layout.
+
+## Tampilan awal ringkas (1.3.6)
+
+Sebelum GO, hanya panel speedometer dan informasi koneksi ditampilkan di konten utama; navigasi dan footer tetap tersedia. Metrik dan grafik muncul saat tes dimulai, kualitas koneksi dan ringkasan muncul setelah tes berhasil. Jika gagal atau dibatalkan, kembali ke tampilan ringkas, dengan status atau pesan kegagalan yang tetap terlihat. Pengaturan profil, deteksi koneksi, riwayat, dan algoritme tidak berubah.
+
+## Hybrid Network Detection (1.3.5)
+
+- Informasi jaringan otomatis tersedia saat lookup provider selesai. Jika browser tidak melaporkan tipe fisik, KLERO memakai aturan nama organisasi yang konservatif dari lookup IP/ASN yang sudah ada, tidak mengirim request tambahan.
+- Kategori "Operator seluler", "Broadband", dan "Seluler / broadband" merupakan perkiraan kategori provider, bukan konfirmasi perangkat memakai seluler/Wi-Fi/LAN. Nama organisasi yang tidak dikenali, termasuk sejumlah VPN/cloud, tidak diklasifikasikan. ASN numerik saja tidak cukup. `effectiveType` tidak digunakan untuk menebak media koneksi.
+- Tekan Ubah, pilih Wi-Fi, LAN, Seluler, atau Otomatis. Preferensi berlaku untuk tes berikutnya dan tetap ada setelah reload. Tidak wajib memilih sebelum GO. Pilihan yang tersimpan dapat dikoreksi kapan saja di luar pengujian.
+- Riwayat menyimpan sumber informasi (manual, browser, provider, unknown), provider, dan kategori perkiraan jika ada. Public IP tidak disimpan. Data lama tetap kompatibel. Estimasi dihitung ulang saat Initialize menggunakan lookup terbaru; jika gagal, tidak memakai estimasi lama.
+- Referensi tentang operator campuran: https://www.telkomsel.com/indihome (Telkomsel menyediakan layanan fixed dan mobile). Tidak ada klaim bahwa ASN tertentu selalu berarti jenis akses tertentu.
 
 ## Tampilan sederhana dan latency saat transfer (1.3.4)
 
@@ -38,7 +54,7 @@ Pendekatan visual diadaptasi dari [Unslop](https://heydamir.design/unslop) oleh 
 - `/about.html`: metode, privasi, dan tabel lengkap ambang kualitas; tidak memulai pengujian atau lookup provider.
 - Link lama `/#results` dan `/#about` diarahkan ke halaman masing-masing oleh modul frontend. Semua halaman memakai origin yang sama, jadi riwayat tetap terbaca tanpa migrasi. Navigasi keluar dari halaman speedtest saat tes aktif membatalkan sesi (perilaku pagehide yang sudah ada); tidak menyimpan hasil parsial.
 - Empat indikator Browsing, Gaming, Streaming, Video call menggunakan SVG orisinal dan lima titik. Skor 0–5 dihitung dari hasil lengkap, bukan perkiraan sebelum tes atau angka hardcoded. Ambang heuristik KLERO ditentukan dalam `public/js/quality.js` dan didokumentasikan di `/about.html#quality-method`. Streaming hanya menggunakan download; lainnya menilai download, upload, RTT HTTP dan variasi RTT. Tingkat tertinggi yang memenuhi semua ambang dipakai. Skor tidak mengukur performa layanan langsung, packet loss, loaded latency, buffer, codec atau server game. Tidak menjamin pengalaman tertentu.
-- Jenis koneksi: `navigator.connection.type` (wifi, ethernet, cellular) jika didukung. API terbatas: https://developer.mozilla.org/en-US/docs/Web/API/NetworkInformation/type. `effectiveType` tidak mengidentifikasi jenis koneksi fisik, sehingga tidak dipakai. Pilihan manual Wi-Fi, LAN, Seluler tersedia dengan label sumber manual. Unknown ditampilkan sebagai Tidak terdeteksi. Snapshot diambil saat tes dimulai; mengganti pilihan setelah hasil tidak menulis ulang riwayat.
+- Jenis koneksi: `navigator.connection.type` (wifi, ethernet, cellular) jika didukung. API terbatas: https://developer.mozilla.org/en-US/docs/Web/API/NetworkInformation/type. `effectiveType` tidak mengidentifikasi jenis koneksi fisik, sehingga tidak dipakai. Pilihan manual Wi-Fi, LAN, Seluler tersedia dengan label sumber manual. Jika browser tidak mendukung, organisasi dari lookup IP/ASN yang berhasil dapat diberi kategori perkiraan provider (seluler, broadband, atau campuran). Nama/ASN yang tidak dikenali tetap tidak disimpulkan; tampil Belum dipilih. Tombol Ubah membuka pilihan native. Preferensi disimpan pada `klero:network-preference:v1` (kegagalan LocalStorage tidak menghalangi tes). Pilihan manual selalu menang atas deteksi browser, dan deteksi browser menang atas perkiraan provider. Snapshot manual/browser diambil saat GO; estimasi provider dihitung ulang dari respons /api/info pada Initialize. Mengganti pilihan setelah hasil tidak menulis ulang riwayat. Tidak ada lookup tambahan atau penyimpanan IP.
 - Provider dan ASN dari lookup sukses saat Initialize disimpan bersama hasil, serta muncul di salinan teks/JSON. Tidak menyimpan IP publik atau objek client. Riwayat lama tanpa field ini tampil Tidak tercatat; tidak diberi metadata dari koneksi sekarang. Provider VPN/proxy dapat berbeda dari ISP asli.
 - Responsif: indikator kualitas 4 kolom desktop, 2 kolom mobile; informasi koneksi 5/3/2/1 kolom sesuai lebar layar. Tabel riwayat dan ambang kualitas mempunyai scroll internal.
 
@@ -64,10 +80,11 @@ IP publik dikirim ke satu layanan lookup sesuai konfigurasi. Data IP oleh [IPWho
 
 ## Mulai lokal
 
-Gunakan **Node.js 24.x**. Tidak perlu `npm install` untuk menjalankan aplikasi atau tes unit/integrasi karena tidak ada dependency.
+Gunakan **Node.js 24.x**. Jalankan `npm install` untuk memasang dua paket font build sebelum menjalankan aplikasi. Tes unit/integrasi tetap menggunakan Node tanpa library runtime.
 
 ```bash
 cd klero
+npm install
 npm run dev
 ```
 
@@ -350,7 +367,7 @@ Data storage divalidasi, field yang tidak dikenal dibuang, dan semua output teks
 1. Ekstrak proyek; folder yang memuat `package.json`, `vercel.json`, `api/`, dan `public/` adalah project root.
 2. Push source beserta ketiga file `.bin` ke repository Git Anda, lalu **Add New → Project → Import** di Vercel.
 3. Pilih framework **Other**, Node.js **24.x**, Build Command **`npm run build`**, Output Directory **`public`**. Jika repository membungkus proyek di folder lain, set Root Directory ke folder yang memuat `package.json` (misalnya `klero` untuk ekstraksi baru; pertahankan root yang ada pada proyek lama).
-4. `vercel.json` sudah menyediakan `NODEJS_HELPERS=0`. Pastikan tidak ada pengaturan project yang mengubahnya menjadi nilai lain. Ini flag nonsecret resmi untuk menonaktifkan body helper pada standalone Node Functions dan menjaga raw request stream. Bila dipindahkan ke pengaturan Environment Variables dashboard, terapkan nilai `0` untuk Production dan Preview, lalu redeploy.
+4. Pastikan Install Command menggunakan default Vercel (`npm install`) dan tidak melewati devDependencies (jangan gunakan `--omit=dev`). Font disiapkan oleh `prebuild`. `vercel.json` sudah menyediakan `NODEJS_HELPERS=0`. Pastikan tidak ada pengaturan project yang mengubahnya menjadi nilai lain. Ini flag nonsecret resmi untuk menonaktifkan body helper pada standalone Node Functions dan menjaga raw request stream. Bila dipindahkan ke pengaturan Environment Variables dashboard, terapkan nilai `0` untuk Production dan Preview, lalu redeploy.
 5. Deploy, lalu buka URL **HTTPS** deployment. Periksa `/api/ping`, `/api/info`, ketiga payload, dan jalankan GO.
 
 Konfigurasi memakai `framework: null`, output statis `public`, dan root `api/*.js`. `regions: ["sin1"]` mempertahankan Functions Singapura seperti deployment yang teramati. Pengaturan ini dapat diganti dengan region Vercel yang sesuai; Singapura tidak diwajibkan engine, tidak dipilih otomatis berdasarkan pengguna, dan tidak menetapkan lokasi CDN download. Tidak ada catch-all rewrite yang bisa mengubah respons API/file menjadi HTML. `supportsCancellation: true` memungkinkan penghentian Functions ketika klien disconnect. Static payload tidak masuk handler download besar.
@@ -361,6 +378,7 @@ Dengan Node/npm terpasang dan akses akun Vercel:
 
 ```bash
 cd klero
+npm install
 npm run build
 npm test
 npx vercel
@@ -368,11 +386,11 @@ npx vercel
 npx vercel --prod
 ```
 
-CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.3.4 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
+CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.3.7 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
 
 ### Memperbarui deployment yang sudah ada
 
-Ganti source proyek dengan isi paket 1.3.4, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.3.4 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.3.4; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
+Ganti source proyek dengan isi paket 1.3.7, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.3.7 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.3.7; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
 
 ## Pengujian
 

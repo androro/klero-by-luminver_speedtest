@@ -70,7 +70,7 @@
 
     <main class="container">
       <section id="speedtest" class="speedtest-section" aria-labelledby="page-title">
-        <div class="page-heading">
+        <div class="page-heading" hidden>
           <div>
             <p class="eyebrow"><span class="eyebrow-dash" aria-hidden="true"></span> Internet Speed Test</p>
             <h1 id="page-title">Test your connection.</h1>
@@ -82,7 +82,7 @@
         <noscript><p class="notice notice-error">Aktifkan JavaScript untuk melakukan pengujian jaringan. Semua hasil dihitung dari transfer data aktual di browser Anda.</p></noscript>
         <div id="error-notice" class="notice notice-error" role="alert" hidden><svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg><p id="error-message"></p></div>
 
-        <div class="test-layout">
+        <div class="test-layout is-compact">
           <section class="panel gauge-panel" aria-label="Kontrol pengujian kecepatan">
             <div class="panel-header gauge-panel-header">
               <div class="panel-title"><span class="tiny-signal" aria-hidden="true"><i></i><i></i><i></i></span><h2>Pengujian</h2></div>
@@ -125,7 +125,7 @@
             <p class="gauge-footnote"><svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg><span>Kuota tes maks. <strong id="test-data-budget">512 MB</strong> (di luar overhead). IP dapat dikirim untuk deteksi provider. <a href="/about.html#privacy">Privasi</a></span></p>
           </section>
 
-          <div class="telemetry-stack">
+          <div class="telemetry-stack" hidden>
             <section class="metrics-grid" aria-label="Metrik hasil pengujian">
               <article class="metric-card metric-download" id="download-card">
                 <div class="metric-heading"><span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#icon-arrow-down"/></svg></span><h2 id="download-label">Download</h2></div>
@@ -156,7 +156,7 @@
           </div>
         </div>
 
-        <section id="connection-quality" class="panel quality-panel" aria-labelledby="quality-title">
+        <section id="connection-quality" class="panel quality-panel" hidden aria-labelledby="quality-title">
           <div class="panel-header"><h2 id="quality-title">Kualitas koneksi</h2><span class="quality-kicker">Estimasi · 0–5</span></div>
           <div class="quality-grid" aria-live="polite">
             <article class="quality-item" data-quality="browsing"><svg class="icon quality-icon" aria-hidden="true"><use href="#icon-browsing"/></svg><h3>Browsing</h3><div class="quality-dots" role="img" aria-label="Belum diuji"><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span></div><p class="quality-rating">Belum diuji</p></article>
@@ -169,7 +169,7 @@
           <div id="provider-item" class="connection-item"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-network"/></svg></span><div><h2>Penyedia internet</h2><p id="provider-value">Belum diperiksa</p><p id="provider-meta" class="provider-meta"></p></div></div>
           <div class="connection-item connection-ip"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-globe"/></svg></span><div><h2>Public IP</h2><p id="ip-value">Belum diperiksa</p></div></div>
           <div class="connection-item"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-pulse"/></svg></span><div><h2>Server pengujian</h2><p id="server-value">Menunggu pemeriksaan</p></div></div>
-          <div class="connection-item connection-kind"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-network"/></svg></span><div><h2><label for="network-select">Jenis koneksi</label></h2><p id="network-value">Memeriksa…</p><select id="network-select" aria-describedby="network-hint"><option value="auto">Otomatis</option><option value="wifi">Wi-Fi</option><option value="ethernet">LAN (Ethernet)</option><option value="cellular">Seluler</option></select><p id="network-hint" class="provider-meta">Pilih manual jika tidak terdeteksi</p></div></div>
+          <div class="connection-item connection-kind"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-network"/></svg></span><div><h2 id="network-title">Jenis koneksi</h2><p id="network-value" aria-live="polite">Memeriksa…</p><p id="network-hint" class="provider-meta">Memeriksa koneksi</p><button type="button" id="network-edit" class="network-edit" aria-expanded="false" aria-controls="network-select">Ubah</button><select id="network-select" aria-labelledby="network-title" aria-describedby="network-hint" hidden><option value="auto">Otomatis</option><option value="wifi">Wi-Fi</option><option value="ethernet">LAN (Ethernet)</option><option value="cellular">Seluler</option></select></div></div>
           <div class="connection-item connection-time"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg></span><div><h2>Waktu pengujian</h2><p id="test-time">Belum ada pengujian</p></div></div>
         </section>
 
@@ -191,7 +191,7 @@
             <p class="diagnostics-help">Pemanasan tetap memakai kuota data. Batas profil dihitung dari payload download setelah dekompresi dan payload upload, termasuk pemanasan. Ukuran trafik jaringan dapat berbeda. Beberapa request dapat berbagi koneksi HTTP/2 atau HTTP/3.</p>
           </div>
         </details>
-        <p class="measurement-note">Hasil dapat berbeda tergantung koneksi, perangkat, dan server. <a href="/about.html">Lihat metode pengukuran <span aria-hidden="true">↗</span></a></p>
+        <p class="measurement-note" hidden>Hasil dapat berbeda tergantung koneksi, perangkat, dan server. <a href="/about.html">Lihat metode pengukuran <span aria-hidden="true">↗</span></a></p>
       </section>
 
     </main>

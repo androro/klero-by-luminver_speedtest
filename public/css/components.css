@@ -234,3 +234,8 @@ th small { font-size: 12px; color: var(--quiet); }
 /* Compact latency readings stay within the two existing speed cards. */
 .loaded-latency { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border-soft); font-size: 12px; color: var(--muted); }
 .loaded-latency-reading { color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; max-width: 100%; }
+
+/* Compact, accessible network override; native select remains keyboard-friendly. */
+.connection-kind .network-edit { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; max-width: 100%; margin-top: 8px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); color: var(--text); font-size: 12px; }
+.connection-kind .network-edit:hover:not(:disabled) { border-color: var(--green); }
+.connection-kind select { max-width: 100%; min-height: 44px; }

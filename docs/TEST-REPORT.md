@@ -1,16 +1,15 @@
-# KLERO v1.3.4 — Simplified UI & loaded latency
+# KLERO v1.3.7 — Geist typography
 
-## Perubahan
-- `public/index.html`, `public/js/app.js`, `public/js/gauge.js`, `public/css/components.css`: status ringkas, hapus subteks teknis kartu, kuota/privasi ringkas, dua nilai loaded latency, pertahankan detail opsional.
-- `public/js/loaded-latency.js` (baru), `public/js/speedtest.js`, `public/js/download.js`, `public/js/upload.js`: probe HTTP selama fase terukur; hook start tidak mengubah algoritme transfer, pemanasan, concurrency, budget, atau rumus Mbps.
-- `public/js/results.js`, `public/js/history-page.js`, `public/results.html`: simpan sampel latency, median tervalidasi, hasil lama tetap kompatibel, salinan ringkas, diagnostik JSON tetap tersedia.
-- `public/about.html`, `README.md`, `package.json`: dokumentasi, privasi, versi.
-- `tests/loaded-latency.test.mjs`, `tests/browser.mjs`: pengujian tambahan dan penyesuaian ekspektasi UI.
+## Changes
+- Geist Variable is the shared interface font, including wordmark, controls, and main speed readings.
+- Geist Mono Variable replaces the monospace stack for gauge scales, chart labels, units and existing numeric history styles. Canvas redraws when its webfont finishes loading.
+- Fontsource variable packages (5.3.0) are pinned as build-only dependencies. The prepare script copies normal-font CSS, referenced assets and OFL licenses into public/assets/fonts on build/dev/start. No runtime CDN, framework, or CSP change.
+- No font binaries are included in the source archive. Install dependencies first; Vercel uses its normal npm install and npm run build lifecycle.
+- Speedtest engine, API, Vercel configuration, responsive layout, history and focused start screen are unchanged.
 
-## Verifikasi
-- Node.js 22.16.0, `npm run build`: lulus.
-- `npm test`: 175 lulus, 0 gagal, 0 skip (169 baseline + 6 baru).
-- Probe HTTP nyata pada fase download/upload lokal, median, sampel minimum, riwayat lama, fallback kegagalan, pembatalan dan cleanup, fase terlalu singkat, salinan ringkas.
-- `node --check tests/browser.mjs`: lulus.
-- Chromium membuka localhost: ERR_BLOCKED_BY_ADMINISTRATOR. Layout visual desktop/mobile dan deployment produksi belum diverifikasi.
-- Konfigurasi Vercel dan API tetap identik. Loaded latency mengukur RTT HTTP selama fase terukur; tidak menjamin ping ICMP atau latency ke aplikasi lain. Jika tidak cukup sampel, tampilkan —.
+## Validation
+- `npm test`: 186/186 passed (183 baseline, 3 new), Node 22.16.0. Font preparation tested with temporary fixtures; fixture bytes are not actual font binaries.
+- `node scripts/build.mjs`: passed (core source/asset checks).
+- `npm run build`: not completed because npm registry DNS is unavailable and the actual font packages are not installed in this environment. The prebuild correctly reports missing dependencies rather than silently shipping without fonts.
+- Real browser rendering and actual font loading were not verified. Browser QA includes explicit checks for both loaded faces.
+- Deployment not performed. Use Node 24.x and the default Vercel install command; do not omit devDependencies.

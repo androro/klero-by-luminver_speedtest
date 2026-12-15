@@ -1,16 +1,67 @@
-const labels = { wifi: 'Wi-Fi', ethernet: 'LAN (Ethernet)', cellular: 'Seluler', unknown: 'Tidak terdeteksi' };
+const labels = { wifi: 'Wi-Fi', ethernet: 'LAN (Ethernet)', cellular: 'Seluler', unknown: 'Belum dipilih' };
+const categories = { mobile: 'Operator seluler', broadband: 'Broadband', mixed: 'Seluler / broadband' };
 const known = value => ['wifi', 'ethernet', 'cellular'].includes(value);
-export function detectNetwork(selection = 'auto', nav = globalThis.navigator) {
+const validCategory = value => typeof value === 'string' && Object.hasOwn(categories, value);
+export const NETWORK_PREFERENCE_KEY = 'klero:network-preference:v1';
+
+export function normalizeNetworkPreference(value) {
+  return known(value) ? value : 'auto';
+}
+export function loadNetworkPreference(storage) {
+  try { return normalizeNetworkPreference((storage ?? globalThis.localStorage)?.getItem(NETWORK_PREFERENCE_KEY)); }
+  catch { return 'auto'; }
+}
+export function saveNetworkPreference(value, storage) {
+  try {
+    const target = storage ?? globalThis.localStorage;
+    if (!target) return false;
+    target.setItem(NETWORK_PREFERENCE_KEY, normalizeNetworkPreference(value));
+    return true;
+  } catch { return false; }
+}
+
+// IP-to-ASN lookup supplies an organization name, not the local interface type.
+// Conservative name rules identify a provider category only. Unlisted names/ASNs stay unknown.
+export function estimateProviderCategory(client) {
+  const { name } = providerSnapshot(client);
+  if (!name) return null;
+  const normalized = name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  if (/\b(vpn|proxy|warp|cloudflare|hosting|datacenter|data center|cloud|tunnel)\b/.test(normalized)) return null;
+  const mobile = /\b(mobile|cellular|seluler|telekomunikasi selular|telekomunikasi seluler|smartfren)\b/.test(normalized);
+  const broadband = /\b(fixed broadband|fiber|fibre|ftth|indihome|biznet|myrepublic|first media|iconnet)\b/.test(normalized);
+  // These organizations can serve both fixed and mobile customers. Never infer the access medium.
+  if (/\b(telkomsel|telekomunikasi selular|telekomunikasi seluler|indosat|xlsmart|xl axiata|smartfren)\b/.test(normalized) || (mobile && broadband)) return 'mixed';
+  if (broadband) return 'broadband';
+  if (mobile) return 'mobile';
+  return null;
+}
+export function detectNetwork(selection = 'auto', nav = globalThis.navigator, client = null) {
   if (known(selection)) return { type: selection, source: 'manual' };
-  const type = nav?.connection?.type ?? nav?.mozConnection?.type ?? nav?.webkitConnection?.type;
-  return known(type) ? { type, source: 'browser' } : { type: 'unknown', source: 'unknown' };
+  const type = [nav?.connection?.type, nav?.mozConnection?.type, nav?.webkitConnection?.type].find(known);
+  if (type) return { type, source: 'browser' };
+  return resolveNetworkAtStart(null, client);
+}
+export function resolveNetworkAtStart(network, client) {
+  const direct = sanitizeNetwork(network);
+  if (direct.source === 'manual' || direct.source === 'browser') return direct;
+  const category = estimateProviderCategory(client);
+  return category ? { type: 'unknown', source: 'provider', category } : { type: 'unknown', source: 'unknown' };
 }
 export function sanitizeNetwork(value) {
-  return known(value?.type) && ['manual', 'browser'].includes(value?.source)
-    ? { type: value.type, source: value.source } : { type: 'unknown', source: 'unknown' };
+  if (known(value?.type) && ['manual', 'browser'].includes(value?.source)) return { type: value.type, source: value.source };
+  if (value?.type === 'unknown' && value?.source === 'provider' && validCategory(value.category)) return { type: 'unknown', source: 'provider', category: value.category };
+  return { type: 'unknown', source: 'unknown' };
+}
+export function networkPresentation(value) {
+  const { type, source, category } = sanitizeNetwork(value);
+  return {
+    label: source === 'provider' ? categories[category] : labels[type],
+    hint: source === 'manual' ? 'Pilihan manual' : source === 'browser' ? 'Terdeteksi otomatis' : source === 'provider' ? 'Perkiraan dari provider' : 'Pilih jenis koneksi',
+  };
 }
 export function networkLabel(value) {
-  const { type, source } = sanitizeNetwork(value);
+  const { type, source, category } = sanitizeNetwork(value);
+  if (source === 'provider') return `${categories[category]} · estimasi provider`;
   return `${labels[type]}${source === 'manual' ? ' · manual' : source === 'browser' ? ' · otomatis' : ''}`;
 }
 export function providerSnapshot(client) {

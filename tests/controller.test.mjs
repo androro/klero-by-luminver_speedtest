@@ -12,7 +12,7 @@ const fastOptions = {
 };
 
 // These responses are deterministic controller fixtures, never application data.
-function installFixture(context, { fail = null, pending = null } = {}) {
+function installFixture(context, { fail = null, pending = null, provider = 'Fixture Network' } = {}) {
   let clock = 0;
   const control = { fail, pending, requests: [], aborted: 0, active: 0, resolvePending: null };
   control.pendingStarted = new Promise(resolve => { control.resolvePending = resolve; });
@@ -37,7 +37,7 @@ function installFixture(context, { fail = null, pending = null } = {}) {
       return { ok: true, body: null, async json() {
         return {
           status: 'ok', server: { name: 'Fixture server', region: null, platform: 'local' },
-          client: { ip: '1.1.1.1', isp: 'Fixture Network', asn: 'AS12345', country: 'Indonesia', lookupStatus: 'ok' }, limits: { uploadMaxBytes: 250_000 },
+          client: { ip: '1.1.1.1', isp: provider, asn: 'AS12345', country: 'Indonesia', lookupStatus: 'ok' }, limits: { uploadMaxBytes: 250_000 },
         };
       } };
     }
@@ -217,4 +217,17 @@ test('cancelling at finalization does not publish or save a completed result', a
   assert.equal(controller.state, 'cancelled');
   assert.equal(controller.running, false);
   assert.equal(completed, 0);
+});
+
+
+test('controller records fresh provider category without treating it as physical access type', async context => {
+  installFixture(context, { provider: 'Example Fiber' });
+  const controller = new SpeedtestController(fastOptions);
+  let shown;
+  controller.addEventListener('info', event => { shown = event.detail.network; });
+  const result = await controller.start('standard', { type: 'unknown', source: 'provider', category: 'mobile' });
+  assert.deepEqual(shown, { type: 'unknown', source: 'provider', category: 'broadband' });
+  assert.deepEqual(result.network, shown);
+  assert.deepEqual(result.provider, { name: 'Example Fiber', asn: 'AS12345' });
+  assert.ok(!JSON.stringify(result).includes('1.1.1.1'));
 });

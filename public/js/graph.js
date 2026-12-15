@@ -37,6 +37,10 @@ export class LiveGraph {
       window.addEventListener('resize', this.onResize, { passive: true });
     }
     this.resize();
+    // Canvas text is not redrawn automatically when a webfont loads.
+    globalThis.document?.fonts?.load('11px "Geist Mono Variable"')
+      .then(() => this.scheduleDraw())
+      .catch(() => {});
   }
 
   resize() {
@@ -111,7 +115,7 @@ export class LiveGraph {
     ctx.lineWidth = 1;
     ctx.strokeStyle = '#34393d';
     ctx.fillStyle = '#929c9c';
-    ctx.font = '11px Consolas, "Liberation Mono", monospace';
+    ctx.font = '11px "Geist Mono Variable", Consolas, "Liberation Mono", monospace';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
     for (let index = 0; index <= 4; index += 1) {
@@ -127,7 +131,7 @@ export class LiveGraph {
     ctx.setLineDash([]);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#929c9c';
-    ctx.font = '11px Consolas, "Liberation Mono", monospace';
+    ctx.font = '11px "Geist Mono Variable", Consolas, "Liberation Mono", monospace';
     ctx.fillText('Mbps', 0, 8);
     ctx.textAlign = 'center';
     for (let index = 0; index <= 4; index += 1) {

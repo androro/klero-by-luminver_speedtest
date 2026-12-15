@@ -44,10 +44,22 @@ try {
   page.on('requestfinished', request => outstanding.delete(request));
   page.on('requestfailed', request => { outstanding.delete(request); if (!new URL(request.url()).searchParams.has('loaded')) failed.push(request.failure()?.errorText); });
   await page.goto(origin);
+  const fonts = await page.evaluate(async () => {
+    const [sans, mono] = await Promise.all([
+      document.fonts.load('400 14px "Geist Variable"'),
+      document.fonts.load('400 11px "Geist Mono Variable"'),
+    ]);
+    return { sans: sans.some(face => face.status === 'loaded'), mono: mono.some(face => face.status === 'loaded'), body: getComputedStyle(document.body).fontFamily };
+  });
+  assert.ok(fonts.sans && fonts.mono && fonts.body.includes('Geist Variable'), JSON.stringify(fonts));
+  check('Self-hosted Geist Sans and Geist Mono loaded');
   await page.waitForFunction(() => document.getElementById('connection-status').textContent === 'Perangkat online');
   assert.equal(await page.locator('#download-value').textContent(), '—');
   assert.equal(await page.locator('#test-data-budget').textContent(), '512 MB');
   assert.equal(await page.locator('#result-diagnostics').isVisible(), false);
+  for (const selector of ['.telemetry-stack', '#connection-quality', '.page-heading', '.measurement-note', '#result-summary']) assert.equal(await page.locator(selector).isVisible(), false);
+  assert.equal(await page.locator('.gauge-panel').isVisible(), true);
+  assert.equal(await page.locator('#connection-panel').isVisible(), true);
   await page.waitForFunction(() => document.getElementById('server-value').textContent === 'Server lokal · development');
   assert.equal(await page.locator('#ip-value').textContent(), 'Tidak terdeteksi');
   assert.equal(await page.locator('#provider-item').isVisible(), true);
@@ -65,7 +77,7 @@ try {
       graph: document.getElementById('live-graph').getBoundingClientRect().width,
     }));
     assert.ok(layout.width <= layout.viewport + 1, `Page overflow at ${width}px: ${JSON.stringify(layout)}`);
-    assert.ok(layout.go >= 44 && layout.graph > 100);
+    assert.ok(layout.go >= 44 && layout.graph === 0);
     check(`Responsive idle layout at ${width}px`);
   }
 
@@ -87,6 +99,12 @@ try {
   assert.equal(await page.locator('#provider-item').isVisible(), true);
   assert.equal(await page.locator('#provider-value').textContent(), 'Tidak terdeteksi');
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.click('#network-edit');
+  await page.selectOption('#network-select', 'wifi');
+  assert.equal(await page.locator('#network-value').textContent(), 'Wi-Fi');
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById('network-value').textContent === 'Wi-Fi');
+  assert.equal(await page.locator('#network-select').isHidden(), true);
   await page.evaluate(async () => {
     const { LiveGraph } = await import('/js/graph.js');
     const addPoint = LiveGraph.prototype.addPoint;
@@ -96,9 +114,12 @@ try {
       return addPoint.call(this, point);
     };
   });
-  await page.selectOption('#network-select', 'wifi');
   await page.click('#start-test');
+  await page.waitForSelector('.telemetry-stack:not([hidden])');
+  assert.equal(await page.locator('#connection-quality').isVisible(), false);
   await page.waitForFunction(() => !document.getElementById('result-summary').hidden, null, { timeout: 125_000 });
+  assert.equal(await page.locator('#connection-quality').isVisible(), true);
+  assert.ok(await page.locator('#live-graph').evaluate(e => e.getBoundingClientRect().width > 100));
   assert.equal(errors.length, 0, JSON.stringify(errors));
   assert.equal(failed.length, 0, JSON.stringify(failed));
   assert.equal(outstanding.size, 0);
@@ -201,6 +222,9 @@ try {
   await page.waitForFunction(() => document.getElementById('phase-label').textContent === 'Download');
   await page.click('#cancel-test');
   await page.waitForFunction(() => document.getElementById('phase-label').textContent === 'Dibatalkan');
+  assert.equal(await page.locator('.telemetry-stack').isVisible(), false);
+  assert.equal(await page.locator('#connection-quality').isVisible(), false);
+  assert.equal(await page.locator('#connection-panel').isVisible(), true);
   const countAtCancel = testRequests.length;
   releaseHeaders(); clearTimeout(releaseOnExit);
   await page.unroute('**/assets/payloads/*.bin?*');
@@ -218,6 +242,8 @@ try {
   assert.match(await page.locator('#error-message').getAttribute('title'), /503/);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('lumin-speedtest:history:v1')).length), 1);
   assert.equal(await page.locator('#result-summary').isVisible(), false);
+  assert.equal(await page.locator('.telemetry-stack').isVisible(), false);
+  assert.equal(await page.locator('#connection-quality').isVisible(), false);
   check('HTTP failure is visible and does not create a completed result', { expectedConsoleErrors: errors.length - errorsBeforeFailure });
   await page.unroute('**/api/ping?*');
 
