@@ -209,7 +209,7 @@ test('corrupt storage and browser storage errors remain recoverable', () => {
 
 test('copy text includes real metrics and the HTTP measurement limitations', () => {
   const text = formatResultText(result());
-  assert.match(text, /Lumin Speedtest/);
+  assert.match(text, /KLERO by LuminVer/);
   assert.match(text, /Download: 24,40 Mbps/);
   assert.match(text, /Upload: 4,20 Mbps/);
   assert.match(text, /Ping HTTP \(median\): 30,00 ms/);

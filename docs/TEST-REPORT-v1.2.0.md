@@ -1,4 +1,6 @@
-# Lumin Speedtest v1.2.0 — Laporan implementasi dan pengujian
+# KLERO v1.2.0 — Laporan implementasi dan pengujian
+
+> Arsip hasil pengujian sebelum rebranding; nama produk ditulis sebagai KLERO untuk konsistensi. Angka dan metode historis tetap sama.
 
 14 Desember 2026. Baseline: ZIP v1.1.0 aktual. Node.js v22.16.0 (runtime tersedia pada lingkungan ini); konfigurasi deployment tetap Node.js 24.x. Laporan v1.1.0 diarsipkan dalam `TEST-REPORT-v1.1.0.md`.
 
@@ -7,10 +9,10 @@
 | Platform | Download Mbps | Upload Mbps | Ping ms |
 |---|---:|---:|---:|
 | Patungan | 4,70 | 0,90 | 290 |
-| Lumin v1.1.0 | 293,47 | 34,86 | 259 |
+| KLERO v1.1.0 | 293,47 | 34,86 | 259 |
 | Ookla | 516,83 | 426,27 | 255 |
 
-Hasil bukan benchmark baru versi 1.2.0. Lumin upload mengukur 48,61 MB / 11,16 detik, 27 request, puncak 8; download 255 MB / 6,95 detik, 26 request, puncak 8, batas payload. Upload tidak mencapai budget 256 MB. Source menunjukkan pipeline sudah kontinu; kebijakan ukuran payload sebelumnya dapat menyusutkan request pada latency ACK paralel. Belum diketahui kontribusi relatif gateway Vercel, jalur jaringan, buffering, dan scheduler tanpa diagnostik request produksi.
+Hasil bukan benchmark baru versi 1.2.0. KLERO upload mengukur 48,61 MB / 11,16 detik, 27 request, puncak 8; download 255 MB / 6,95 detik, 26 request, puncak 8, batas payload. Upload tidak mencapai budget 256 MB. Source menunjukkan pipeline sudah kontinu; kebijakan ukuran payload sebelumnya dapat menyusutkan request pada latency ACK paralel. Belum diketahui kontribusi relatif gateway Vercel, jalur jaringan, buffering, dan scheduler tanpa diagnostik request produksi.
 
 ## Implementasi
 
@@ -41,4 +43,4 @@ Chromium tersedia, tetapi percobaan browser Playwright membuka server localhost 
 
 ## Deployment dan pengujian ulang
 
-Root proyek memuat `package.json`, `vercel.json`, `api/`, `public/`. Framework Other, Node 24.x, Build `npm run build`, Output `public`, region sin1. Ganti seluruh source dengan versi 1.2.0, push branch deployment atau `npx vercel --prod` bila telah terhubung. Verifikasi About LUMIN / 1.2.0. Jalankan Standar dahulu, lalu jika setuju penggunaan data, Performa tinggi. Jangan jalankan tes bersamaan; hindari pengulangan cepat yang dapat memicu limiter upload 180 request/60 s per instance. Salin JSON diagnostik, periksa rata-rata request aktif, rata-rata payload, durasi, idle, serverReadMs, dan alasan berhenti. Peningkatan Mbps belum diklaim sebelum hasil deployment diuji.
+Root proyek memuat `package.json`, `vercel.json`, `api/`, `public/`. Framework Other, Node 24.x, Build `npm run build`, Output `public`, region sin1. Ganti seluruh source dengan versi 1.2.0, push branch deployment atau `npx vercel --prod` bila telah terhubung. Verifikasi About KLERO / 1.2.0. Jalankan Standar dahulu, lalu jika setuju penggunaan data, Performa tinggi. Jangan jalankan tes bersamaan; hindari pengulangan cepat yang dapat memicu limiter upload 180 request/60 s per instance. Salin JSON diagnostik, periksa rata-rata request aktif, rata-rata payload, durasi, idle, serverReadMs, dan alasan berhenti. Peningkatan Mbps belum diklaim sebelum hasil deployment diuji.

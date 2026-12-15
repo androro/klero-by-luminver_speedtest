@@ -1,4 +1,6 @@
-# Lumin Speedtest v1.2.2 — Laporan perubahan dan pengujian
+# KLERO v1.2.2 — Laporan perubahan dan pengujian
+
+> Arsip hasil pengujian sebelum rebranding; nama produk ditulis sebagai KLERO untuk konsistensi. Angka dan metode historis tetap sama.
 
 Baseline: ZIP v1.2.1 diekstrak ulang, tanpa perubahan API server atau algoritme ping/download/upload. Runtime lokal Node.js v22.16.0; target deployment tetap 24.x.
 

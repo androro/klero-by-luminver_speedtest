@@ -191,7 +191,7 @@ test('missing API and payload routes return 404 without an HTML app fallback', a
   for (const path of ['/api/missing', '/assets/payloads/missing.bin', '/package.json', '/.git/config']) {
     const response = await fetch(`${base}${path}`);
     assert.equal(response.status, 404, path);
-    assert.doesNotMatch(await response.text(), /<title>Lumin/);
+    assert.doesNotMatch(await response.text(), /<title>[^<]*KLERO/);
   }
 });
 

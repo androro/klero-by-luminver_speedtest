@@ -155,7 +155,7 @@ try {
   }
   await page.click('#copy-result');
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  assert.ok(copied.includes('Lumin Speedtest') && copied.includes('Jitter HTTP'));
+  assert.ok(copied.includes('KLERO by LuminVer') && copied.includes('Jitter HTTP'));
   assert.ok(copied.includes('interval bersama') && copied.includes('Pemanasan:'));
   check('Copy completed result');
   await page.click('#copy-diagnostics');

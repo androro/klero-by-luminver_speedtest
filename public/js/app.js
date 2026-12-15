@@ -231,7 +231,7 @@ async function startTest() {
       await navigator.locks.request('lumin-speedtest:measurement', { ifAvailable: true }, async lock => {
         if (!lock) {
           setState({ state: 'error', progress: 0 });
-          $('error-message').textContent = 'Lumin Speedtest sedang berjalan di tab lain. Tunggu hingga selesai, lalu coba lagi.';
+          $('error-message').textContent = 'KLERO sedang berjalan di tab lain. Tunggu hingga selesai, lalu coba lagi.';
           $('error-notice').hidden = false;
           return;
         }

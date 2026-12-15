@@ -1,6 +1,16 @@
-# Lumin Speedtest
+# KLERO by LuminVer
 
-Versi **1.3.2** — penyempurnaan visual tiga halaman dengan arah instrumen jaringan graphite dan eucalyptus. Seluruh fitur v1.3.0 dan engine pengukuran v1.2.5 tetap dipertahankan.
+**Internet Speed Test · Test your connection.**
+
+Developer: Lumin Vertikal Studio. Versi **1.3.3** — rebranding dari rilis 1.3.2; desain graphite/eucalyptus dan seluruh engine dipertahankan.
+
+## Identitas dan kompatibilitas
+
+Wordmark `klero.`, atribusi `by LuminVer`, ikon K dan titik, metadata SEO/Open Graph/Twitter Card, serta kartu berbagi lokal. URL metadata menggunakan domain deployment yang sebelumnya digunakan (`https://lumin-speedtest.vercel.app/`); perbarui canonical, og:url, og:image dan twitter:image pada ketiga halaman jika domain berubah. Tidak ada PWA manifest atau light mode pada baseline, sehingga tidak ditambahkan.
+
+Namespace internal `lumin-speedtest:history:v1` dan `lumin-speedtest:measurement` sengaja tidak diubah. Riwayat lama tetap terbaca pada origin yang sama; domain baru memiliki LocalStorage terpisah. Nama produk pada laporan versi lama dinormalisasi ke KLERO untuk konsistensi, tanpa mengubah angka pengujian historis. Folder ZIP kini `klero/`; untuk deployment yang sudah berjalan, salin **isinya** ke root repository lama tanpa mengubah pengaturan Vercel.
+
+Laporan rebranding dan validasi: `docs/TEST-REPORT.md`.
 
 ## Penyempurnaan visual (v1.3.2)
 
@@ -19,7 +29,7 @@ Pendekatan visual diadaptasi dari [Unslop](https://heydamir.design/unslop) oleh 
 - `/results.html`: riwayat, salin hasil, hapus riwayat; tidak memulai pengujian atau lookup provider.
 - `/about.html`: metode, privasi, dan tabel lengkap ambang kualitas; tidak memulai pengujian atau lookup provider.
 - Link lama `/#results` dan `/#about` diarahkan ke halaman masing-masing oleh modul frontend. Semua halaman memakai origin yang sama, jadi riwayat tetap terbaca tanpa migrasi. Navigasi keluar dari halaman speedtest saat tes aktif membatalkan sesi (perilaku pagehide yang sudah ada); tidak menyimpan hasil parsial.
-- Empat indikator Browsing, Gaming, Streaming, Video call menggunakan SVG orisinal dan lima titik. Skor 0–5 dihitung dari hasil lengkap, bukan perkiraan sebelum tes atau angka hardcoded. Ambang heuristik Lumin ditentukan dalam `public/js/quality.js` dan didokumentasikan di `/about.html#quality-method`. Streaming hanya menggunakan download; lainnya menilai download, upload, RTT HTTP dan variasi RTT. Tingkat tertinggi yang memenuhi semua ambang dipakai. Skor tidak mengukur performa layanan langsung, packet loss, loaded latency, buffer, codec atau server game. Tidak menjamin pengalaman tertentu.
+- Empat indikator Browsing, Gaming, Streaming, Video call menggunakan SVG orisinal dan lima titik. Skor 0–5 dihitung dari hasil lengkap, bukan perkiraan sebelum tes atau angka hardcoded. Ambang heuristik KLERO ditentukan dalam `public/js/quality.js` dan didokumentasikan di `/about.html#quality-method`. Streaming hanya menggunakan download; lainnya menilai download, upload, RTT HTTP dan variasi RTT. Tingkat tertinggi yang memenuhi semua ambang dipakai. Skor tidak mengukur performa layanan langsung, packet loss, loaded latency, buffer, codec atau server game. Tidak menjamin pengalaman tertentu.
 - Jenis koneksi: `navigator.connection.type` (wifi, ethernet, cellular) jika didukung. API terbatas: https://developer.mozilla.org/en-US/docs/Web/API/NetworkInformation/type. `effectiveType` tidak mengidentifikasi jenis koneksi fisik, sehingga tidak dipakai. Pilihan manual Wi-Fi, LAN, Seluler tersedia dengan label sumber manual. Unknown ditampilkan sebagai Tidak terdeteksi. Snapshot diambil saat tes dimulai; mengganti pilihan setelah hasil tidak menulis ulang riwayat.
 - Provider dan ASN dari lookup sukses saat Initialize disimpan bersama hasil, serta muncul di salinan teks/JSON. Tidak menyimpan IP publik atau objek client. Riwayat lama tanpa field ini tampil Tidak tercatat; tidak diberi metadata dari koneksi sekarang. Provider VPN/proxy dapat berbeda dari ISP asli.
 - Responsif: indikator kualitas 4 kolom desktop, 2 kolom mobile; informasi koneksi 5/3/2/1 kolom sesuai lebar layar. Tabel riwayat dan ambang kualitas mempunyai scroll internal.
@@ -38,7 +48,7 @@ Semua angka berasal dari request dan transfer aktual. State awal menampilkan `�
 
 Kartu provider, Public IP, server dan waktu selalu terlihat. GET /api/info memeriksa IP publik pengguna saat halaman dibuka, koneksi kembali online, halaman dipulihkan, dan GO ditekan. Backend menggunakan IPWhois (`https://ipwho.is/<ip>`) tanpa konfigurasi token; apabila `IPINFO_TOKEN` tersedia, IPinfo Lite digunakan sebagai gantinya. Tidak ada perpindahan otomatis ke layanan lain jika lookup gagal. Nama organisasi ASN diprioritaskan, dengan nama ISP dari IPWhois sebagai cadangan. Jika lookup gagal, kartu tetap tampil dengan status Tidak terdeteksi; Public IP dan server tetap independen.
 
-IPWhois mendokumentasikan 1.000 request/hari per IP klien pemanggil pada endpoint gratis, tanpa SLA. Egress Vercel dapat dipakai bersama oleh banyak pengguna, sehingga limit bukan kuota per pengunjung Lumin. HTTP 429 ditangani tanpa retry. Informasi: https://ipwhois.io/documentation dan https://ipwhois.io/terms. Jika menggunakan IPinfo, konfigurasi IPINFO_TOKEN tetap opsional melalui Vercel Environment Variables, jangan menaruh token di frontend atau Git. Token invalid tidak memicu pengiriman IP ke penyedia lain.
+IPWhois mendokumentasikan 1.000 request/hari per IP klien pemanggil pada endpoint gratis, tanpa SLA. Egress Vercel dapat dipakai bersama oleh banyak pengguna, sehingga limit bukan kuota per pengunjung KLERO. HTTP 429 ditangani tanpa retry. Informasi: https://ipwhois.io/documentation dan https://ipwhois.io/terms. Jika menggunakan IPinfo, konfigurasi IPINFO_TOKEN tetap opsional melalui Vercel Environment Variables, jangan menaruh token di frontend atau Git. Token invalid tidak memicu pengiriman IP ke penyedia lain.
 
 Backend hanya menggunakan IP dari header Vercel tepercaya; IP dari query diabaikan. IPv4/IPv6 publik divalidasi. HTTPS, host tetap, redirect dilarang, timeout 3 detik, pembatalan dan validasi respons tetap berlaku. Lookup berada di luar pengukuran throughput. Tidak ada cache IP, retry, atau penyimpanan IP dalam riwayat. Lokal biasa tidak melakukan lookup. client.lookupStatus: ok, no-public-ip, atau unavailable; kegagalan lookup tidak menghentikan speedtest. API eksternal diuji dengan fixture, bukan panggilan nyata.
 
@@ -49,7 +59,7 @@ IP publik dikirim ke satu layanan lookup sesuai konfigurasi. Data IP oleh [IPWho
 Gunakan **Node.js 24.x**. Tidak perlu `npm install` untuk menjalankan aplikasi atau tes unit/integrasi karena tidak ada dependency.
 
 ```bash
-cd lumin-speedtest
+cd klero
 npm run dev
 ```
 
@@ -78,7 +88,7 @@ Jangan membuka `public/index.html` melalui `file://`, dan jangan hanya memakai s
 
 ## Audit proyek
 
-Workspace awal tidak memiliki source aplikasi, `package.json`, `vercel.json`, repository Git, atau instruksi `AGENTS.md` yang berlaku. Pencarian berkas bernama Lumin Speedtest/Speedtest juga tidak menemukan proyek sebelumnya. Proyek baru dibangun tanpa menghapus atau mengubah proyek lain.
+Workspace awal tidak memiliki source aplikasi, `package.json`, `vercel.json`, repository Git, atau instruksi `AGENTS.md` yang berlaku. Pencarian berkas bernama KLERO/Speedtest juga tidak menemukan proyek sebelumnya. Proyek baru dibangun tanpa menghapus atau mengubah proyek lain.
 
 Struktur dasar permintaan dipertahankan. Tambahan `lib/`, `scripts/`, dan `tests/` memisahkan helper API, server development/generator payload, dan pengujian. Helper tidak ditempatkan di dalam `api/` agar tidak diterbitkan sebagai endpoint tambahan.
 
@@ -88,18 +98,18 @@ Error `Payload dikompresi oleh server. Pengukuran dihentikan agar jumlah byte ti
 
 ### Audit perbaikan 1.1.0
 
-Paket 1.0.1 yang tersimpan diperiksa ulang: 40 berkas sama persis dengan baseline sebelum perubahan. Implementasi sebelumnya menunggu setiap request selesai, memakai penjumlahan durasi request, serta memulai upload dengan potongan kecil. Pada dua hasil yang diberikan dalam sesi browser yang sama, Lumin 1.0.1 menghasilkan download 95,15 Mbps dan upload 18,34 Mbps, sedangkan screenshot Ookla menunjukkan 510,56 Mbps dan 518,55 Mbps. Itu observasi awal, bukan benchmark ulang versi ini atau bukti bahwa semua selisih disebabkan satu faktor.
+Paket 1.0.1 yang tersimpan diperiksa ulang: 40 berkas sama persis dengan baseline sebelum perubahan. Implementasi sebelumnya menunggu setiap request selesai, memakai penjumlahan durasi request, serta memulai upload dengan potongan kecil. Pada dua hasil yang diberikan dalam sesi browser yang sama, KLERO 1.0.1 menghasilkan download 95,15 Mbps dan upload 18,34 Mbps, sedangkan screenshot Ookla menunjukkan 510,56 Mbps dan 518,55 Mbps. Itu observasi awal, bukan benchmark ulang versi ini atau bukti bahwa semua selisih disebabkan satu faktor.
 
 Versi ini mengganti scheduler kedua arah dengan pool paralel bersama, memisahkan pemanasan, mempertahankan pemeriksaan byte/kompresi, dan menambah diagnostik. Tidak ada pengali hasil, angka target dari Ookla, atau pengurangan ping dari waktu transfer. Payload, desain, API dasar, dan data riwayat lama dipertahankan. Region Functions dipatok ke `sin1`, mengikuti konfigurasi deployment yang teramati; region ini dapat diubah dan tidak diwajibkan oleh engine. Versi 1.1.0 kemudian diuji pengguna melalui Vercel; hasil yang diberikan menjadi baseline audit 1.2.0.
 
 ### Audit perbaikan 1.2.0
 
-Paket v1.1.0 aktual diekstrak dan diperiksa. Benchmark pengguna: Patungan 4,70/0,90 Mbps, Lumin 293,47/34,86 Mbps, Ookla 516,83/426,27 Mbps (download/upload). Lumin mencapai 8 request paralel, tetapi upload mengakui 48,61 MB dalam 11,16 s pada 27 request (rata-rata 1,80 MB); batas data belum tercapai. Source menunjukkan pool sebelumnya sudah mengisi slot kosong, bukan batch yang menunggu semua request. Namun target ACK 1,5 s dapat mengecilkan payload ketika beberapa request berbagi bandwidth. Revisi ini menjaga ukuran lebih stabil, melakukan pilot paralel sebelum fase terukur, dan mengukur aktivitas aktual. Data belum membuktikan bahwa Vercel adalah satu-satunya bottleneck.
+Paket v1.1.0 aktual diekstrak dan diperiksa. Benchmark pengguna: Patungan 4,70/0,90 Mbps, KLERO 293,47/34,86 Mbps, Ookla 516,83/426,27 Mbps (download/upload). KLERO mencapai 8 request paralel, tetapi upload mengakui 48,61 MB dalam 11,16 s pada 27 request (rata-rata 1,80 MB); batas data belum tercapai. Source menunjukkan pool sebelumnya sudah mengisi slot kosong, bukan batch yang menunggu semua request. Namun target ACK 1,5 s dapat mengecilkan payload ketika beberapa request berbagi bandwidth. Revisi ini menjaga ukuran lebih stabil, melakukan pilot paralel sebelum fase terukur, dan mengukur aktivitas aktual. Data belum membuktikan bahwa Vercel adalah satu-satunya bottleneck.
 
 ## Struktur akhir
 
 ```text
-lumin-speedtest/
+klero/
   api/
     ping.js
     upload.js
@@ -331,7 +341,7 @@ Data storage divalidasi, field yang tidak dikenal dibuang, dan semua output teks
 
 1. Ekstrak proyek; folder yang memuat `package.json`, `vercel.json`, `api/`, dan `public/` adalah project root.
 2. Push source beserta ketiga file `.bin` ke repository Git Anda, lalu **Add New → Project → Import** di Vercel.
-3. Pilih framework **Other**, Node.js **24.x**, Build Command **`npm run build`**, Output Directory **`public`**. Jika repository membungkus proyek di folder lain, set Root Directory ke `lumin-speedtest`.
+3. Pilih framework **Other**, Node.js **24.x**, Build Command **`npm run build`**, Output Directory **`public`**. Jika repository membungkus proyek di folder lain, set Root Directory ke folder yang memuat `package.json` (misalnya `klero` untuk ekstraksi baru; pertahankan root yang ada pada proyek lama).
 4. `vercel.json` sudah menyediakan `NODEJS_HELPERS=0`. Pastikan tidak ada pengaturan project yang mengubahnya menjadi nilai lain. Ini flag nonsecret resmi untuk menonaktifkan body helper pada standalone Node Functions dan menjaga raw request stream. Bila dipindahkan ke pengaturan Environment Variables dashboard, terapkan nilai `0` untuk Production dan Preview, lalu redeploy.
 5. Deploy, lalu buka URL **HTTPS** deployment. Periksa `/api/ping`, `/api/info`, ketiga payload, dan jalankan GO.
 
@@ -342,7 +352,7 @@ Konfigurasi memakai `framework: null`, output statis `public`, dan root `api/*.j
 Dengan Node/npm terpasang dan akses akun Vercel:
 
 ```bash
-cd lumin-speedtest
+cd klero
 npm run build
 npm test
 npx vercel
@@ -350,11 +360,11 @@ npx vercel
 npx vercel --prod
 ```
 
-CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.3.2 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
+CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.3.3 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
 
 ### Memperbarui deployment yang sudah ada
 
-Ganti source proyek dengan isi paket 1.3.2, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.3.2 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.3.2; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
+Ganti source proyek dengan isi paket 1.3.3, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.3.3 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.3.3; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
 
 ## Pengujian
 
@@ -387,7 +397,7 @@ Lihat **[laporan pengujian](docs/TEST-REPORT.md)** untuk hasil yang benar-benar 
 6. Verifikasi hasil tetap ada setelah reload; Copy Result dan Hapus riwayat bekerja.
 7. Buka Rincian transfer: cocokkan jumlah byte dibagi waktu fase dengan Mbps; periksa pemanasan terpisah, puncak request aktif, serta salin diagnostik JSON.
 8. Periksa console, overflow layout, scaling gauge/Canvas, reduced-motion, serta Safari/iOS dan Chrome Android pada perangkat nyata.
-9. Bandingkan Lumin/Ookla secara bergantian pada browser/perangkat yang sama; jangan jalankan bersamaan. Pertahankan koneksi, VPN/proxy, dan server pembanding yang sama, lalu ambil beberapa pengulangan terpisah. Hindari menganggap satu angka sebagai kalibrasi. Perhatikan budget 48 MB, 512 MB atau 1.280 MB per tes Lumin. Performa tinggi bersifat opt-in; hindari pengulangan cepat karena rate limit 180 request upload per menit per instance dan biaya bandwidth.
+9. Bandingkan KLERO/Ookla secara bergantian pada browser/perangkat yang sama; jangan jalankan bersamaan. Pertahankan koneksi, VPN/proxy, dan server pembanding yang sama, lalu ambil beberapa pengulangan terpisah. Hindari menganggap satu angka sebagai kalibrasi. Perhatikan budget 48 MB, 512 MB atau 1.280 MB per tes KLERO. Performa tinggi bersifat opt-in; hindari pengulangan cepat karena rate limit 180 request upload per menit per instance dan biaya bandwidth.
 
 ## Keterbatasan yang perlu dipahami
 

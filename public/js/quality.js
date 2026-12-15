@@ -1,4 +1,4 @@
-// Lumin-defined heuristic tiers, not Ookla methodology or service guarantees.
+// KLERO-defined heuristic tiers, not Ookla methodology or service guarantees.
 // Each tier: minimum download Mbps, minimum upload Mbps, maximum HTTP RTT ms,
 // maximum HTTP RTT variation ms. null means that metric is not used.
 export const QUALITY_RULES = Object.freeze({

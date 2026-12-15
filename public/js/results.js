@@ -232,7 +232,7 @@ export function formatResultText(result) {
   const applicationThroughput = byteBasis === 'decoded-body';
   const parallel = isParallelMethod(result.details?.method);
   const lines = [
-    'Lumin Speedtest',
+    'KLERO by LuminVer',
     `Waktu: ${formatDate(result.timestamp)} (${Intl.DateTimeFormat().resolvedOptions().timeZone})`,
     `Download${applicationThroughput ? ' (throughput aplikasi)' : ''}: ${formatNumber(result.download)} Mbps`,
     ...(byteBasis === 'encoded-body'
@@ -265,7 +265,7 @@ export function formatResultText(result) {
     lines.push('Request bersamaan dapat memakai koneksi HTTP yang sama; jumlah request bukan jumlah koneksi TCP.');
   }
   const scores = qualityScores(result);
-  if (scores) lines.push(`Estimasi kualitas Lumin: ${Object.entries(scores).map(([key, score]) => `${({browsing:'Browsing',gaming:'Gaming',streaming:'Streaming',videoCall:'Video call'})[key]} ${score}/5 (${QUALITY_LABELS[score]})`).join(' · ')}. Bukan pengujian aplikasi langsung.`);
+  if (scores) lines.push(`Estimasi kualitas KLERO: ${Object.entries(scores).map(([key, score]) => `${({browsing:'Browsing',gaming:'Gaming',streaming:'Streaming',videoCall:'Video call'})[key]} ${score}/5 (${QUALITY_LABELS[score]})`).join(' · ')}. Bukan pengujian aplikasi langsung.`);
   if (result.notes?.length) lines.push(`Catatan: ${result.notes.join(' ')}`);
   return lines.join('\n');
 }

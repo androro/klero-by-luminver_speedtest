@@ -4,9 +4,28 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#121416">
-    <meta name="description" content="Ukur download, upload, ping, dan variasi RTT HTTP dengan Lumin Speedtest. Ringan, transparan, dan tanpa akun.">
+    <meta name="description" content="Test your connection. Ukur download, upload, ping, dan jitter dengan KLERO by LuminVer. Tanpa akun.">
     <meta name="color-scheme" content="dark">
-    <title>Lumin Speedtest — Kenali koneksi Anda</title>
+    <title>KLERO by LuminVer — Internet Speed Test</title>
+    <meta name="application-name" content="KLERO">
+    <meta name="author" content="Lumin Vertikal Studio">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="KLERO by LuminVer">
+    <meta property="og:title" content="KLERO by LuminVer — Internet Speed Test">
+    <meta property="og:description" content="Test your connection. Ukur download, upload, ping, dan jitter dengan KLERO by LuminVer. Tanpa akun.">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:url" content="https://lumin-speedtest.vercel.app/">
+    <meta property="og:image" content="https://lumin-speedtest.vercel.app/assets/social-card.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="KLERO by LuminVer — Internet Speed Test. Test your connection.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="KLERO by LuminVer — Internet Speed Test">
+    <meta name="twitter:description" content="Test your connection. Ukur download, upload, ping, dan jitter dengan KLERO by LuminVer. Tanpa akun.">
+    <meta name="twitter:image" content="https://lumin-speedtest.vercel.app/assets/social-card.png">
+    <meta name="twitter:image:alt" content="KLERO by LuminVer — Internet Speed Test. Test your connection.">
+    <link rel="canonical" href="https://lumin-speedtest.vercel.app/">
     <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
     <link rel="stylesheet" href="/css/main.css">
     <link rel="stylesheet" href="/css/components.css">
@@ -36,9 +55,9 @@
 
     <header class="site-header">
       <div class="container header-inner">
-        <a class="brand" href="/" aria-label="Lumin Speedtest — beranda">
+        <a class="brand" href="/" aria-label="KLERO by LuminVer — beranda">
           <img class="brand-symbol" src="/assets/logo.svg" alt="" width="34" height="34">
-          <span class="brand-wordmark">lumin<span class="brand-divider"></span><span class="brand-product">speedtest</span></span>
+          <span class="brand-lockup"><span class="brand-wordmark">klero<span class="brand-period">.</span></span><span class="brand-product">by LuminVer</span></span>
         </a>
         <nav class="site-nav" aria-label="Navigasi utama">
           <a class="nav-link is-active" aria-current="page" href="/">Speedtest</a>
@@ -53,8 +72,8 @@
       <section id="speedtest" class="speedtest-section" aria-labelledby="page-title">
         <div class="page-heading">
           <div>
-            <p class="eyebrow"><span class="eyebrow-dash" aria-hidden="true"></span> Pengukuran jaringan</p>
-            <h1 id="page-title">Uji kecepatan internet Anda</h1>
+            <p class="eyebrow"><span class="eyebrow-dash" aria-hidden="true"></span> Internet Speed Test</p>
+            <h1 id="page-title">Test your connection.</h1>
             <p class="page-intro">Ukur download, upload, ping, dan jitter ke server pengujian</p>
           </div>
           <div class="privacy-badge"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg><span>Tanpa akun<br><strong>Hasil tersimpan di browser</strong></span></div>
@@ -146,7 +165,7 @@
             <article class="quality-item" data-quality="gaming"><svg class="icon quality-icon" aria-hidden="true"><use href="#icon-gaming"/></svg><h3>Gaming</h3><div class="quality-dots" role="img" aria-label="Belum diuji"><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span></div><p class="quality-rating">Belum diuji</p></article>
             <article class="quality-item" data-quality="streaming"><svg class="icon quality-icon" aria-hidden="true"><use href="#icon-streaming"/></svg><h3>Streaming</h3><div class="quality-dots" role="img" aria-label="Belum diuji"><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span></div><p class="quality-rating">Belum diuji</p></article>
             <article class="quality-item" data-quality="videoCall"><svg class="icon quality-icon" aria-hidden="true"><use href="#icon-video-call"/></svg><h3>Video call</h3><div class="quality-dots" role="img" aria-label="Belum diuji"><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span><span class="quality-dot" aria-hidden="true"></span></div><p class="quality-rating">Belum diuji</p></article>
-          </div><p class="quality-note">Estimasi Lumin dari hasil pengujian, bukan tes langsung layanan. <a href="/about.html#quality-method">Cara penilaian</a></p>
+          </div><p class="quality-note">Estimasi KLERO dari hasil pengujian, bukan tes langsung layanan. <a href="/about.html#quality-method">Cara penilaian</a></p>
         </section>
         <section id="connection-panel" class="panel connection-panel has-provider" aria-label="Informasi koneksi dan server" aria-live="polite">
           <div id="provider-item" class="connection-item"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-network"/></svg></span><div><h2>Provider jaringan (ASN)</h2><p id="provider-value">Belum diperiksa</p><p id="provider-meta" class="provider-meta"></p></div></div>
@@ -178,7 +197,7 @@
 
     </main>
 
-    <footer class="site-footer container"><a class="footer-brand" href="/"><img src="/assets/logo.svg" alt="" width="22" height="22"><span>Lumin Speedtest</span></a><p>Pengukuran HTTP dari browser</p><a href="/about.html">Metode &amp; transparansi <span aria-hidden="true">↗</span></a></footer>
+    <footer class="site-footer container"><a class="footer-brand" href="/"><img src="/assets/logo.svg" alt="" width="22" height="22"><span class="footer-lockup"><strong>klero.</strong><span>by LuminVer</span></span></a><p>© 2026 Lumin Vertikal Studio</p><a href="/about.html">Metode &amp; transparansi <span aria-hidden="true">↗</span></a></footer>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </body>
 </html>

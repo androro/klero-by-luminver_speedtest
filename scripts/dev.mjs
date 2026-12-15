@@ -93,7 +93,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const host = process.env.HOST || '127.0.0.1';
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer from 1 to 65535.');
   const server = createDevServer();
-  server.listen(port, host, () => console.log(`Lumin Speedtest: http://${host}:${port}`));
+  server.listen(port, host, () => console.log(`KLERO: http://${host}:${port}`));
   const shutdown = () => {
     server.close();
     server.closeAllConnections();

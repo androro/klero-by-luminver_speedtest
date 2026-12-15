@@ -1,4 +1,6 @@
-# Lumin Speedtest — Laporan Implementasi dan Pengujian
+# KLERO — Laporan Implementasi dan Pengujian
+
+> Arsip hasil pengujian sebelum rebranding; nama produk ditulis sebagai KLERO untuk konsistensi. Angka dan metode historis tetap sama.
 
 Tanggal: **14 Desember 2026**. Versi aplikasi: **1.1.0**. Runtime pengujian: **Node.js v24.24.0**, Linux.
 
@@ -16,7 +18,7 @@ Audit menemukan engine sebelumnya menjalankan transfer secara berurutan. Request
 
 Hasil yang tersedia sebelum perbaikan ini:
 
-| Metrik/konteks | Lumin 1.0.1, hasil browser teramati | Ookla, screenshot yang diberikan pengguna |
+| Metrik/konteks | KLERO 1.0.1, hasil browser teramati | Ookla, screenshot yang diberikan pengguna |
 | --- | ---: | ---: |
 | Download | 95,15 Mbps | 510,56 Mbps |
 | Upload | 18,34 Mbps | 518,55 Mbps |
@@ -161,13 +163,13 @@ Batas dan status error tetap diuji: 400, 403, 405, 408, 413, 415, dan 429. File 
 | Safari/iOS, Chrome Android, tablet/desktop | Responsiveness disiapkan dan source diperiksa; rendering serta compatibility perangkat nyata belum diklaim. |
 | Console/network browser versi baru | Perlu diperiksa setelah deployment; tes Node tidak menggantikan console browser. |
 | Cold start, routing CDN, buffering Functions, Firewall | Perlu observasi pada Vercel aktual. Region Function tidak memastikan region CDN download. |
-| Ookla vs Lumin 1.1.0 | Belum ada hasil baru. Jalankan bergantian pada browser/koneksi yang sama, pertahankan kondisi, dan ambil beberapa pengulangan terpisah. |
+| Ookla vs KLERO 1.1.0 | Belum ada hasil baru. Jalankan bergantian pada browser/koneksi yang sama, pertahankan kondisi, dan ambil beberapa pengulangan terpisah. |
 
 Tidak ada browser suite yang dihitung sebagai tes lulus dalam angka 118. Tidak ada hasil localhost yang diklaim sebagai speedtest ISP atau tolok ukur akurasi absolut.
 
 ## Keterbatasan yang tetap berlaku
 
-Pengukuran masih berupa throughput aplikasi HTTP ke endpoint Lumin. Paralelisme mengatasi penantian berurutan, tetapi tidak menjadikan endpoint CDN/Functions sama dengan jaringan server Ookla. Overhead, buffering, RTT, jalur, proxy/VPN, perangkat, dan kondisi jaringan tetap dapat memengaruhi hasil. Delapan Fetch juga tidak berarti delapan koneksi TCP independen.
+Pengukuran masih berupa throughput aplikasi HTTP ke endpoint KLERO. Paralelisme mengatasi penantian berurutan, tetapi tidak menjadikan endpoint CDN/Functions sama dengan jaringan server Ookla. Overhead, buffering, RTT, jalur, proxy/VPN, perangkat, dan kondisi jaringan tetap dapat memengaruhi hasil. Delapan Fetch juga tidak berarti delapan koneksi TCP independen.
 
 Budget data dapat membuat tes pada koneksi sangat cepat selesai lebih awal; catatan durasi pendek dan alasan berhenti tersedia. Upload diperbarui saat ACK, dan download encoded setelah ukuran diketahui. Kegagalan tidak diperlakukan sebagai packet loss.
 
@@ -179,8 +181,8 @@ Rate limiter memory hanya berlaku per instance. Ia tidak menjadi pembatas bandwi
 2. Gunakan Node **24.x**, framework **Other**, build command **`npm run build`**, dan output directory **`public`**. Ketiga payload biner disertakan.
 3. Pertahankan `NODEJS_HELPERS=0` agar Function upload membaca stream mentah. `vercel.json` sudah berisi pengaturan tersebut, Function maxDuration 30 detik, cancellation, header cache/security, dan region `sin1`.
 4. Push ke repository/branch yang terhubung ke Vercel, atau dari proyek lokal yang sudah terhubung jalankan `npx vercel --prod`. Login dan akses akun Vercel dilakukan dari lingkungan pengguna.
-5. Setelah deployment Ready, muat ulang domain dan pastikan About menampilkan **LUMIN / 1.1.0**. Redeploy commit lama tidak menerbitkan perubahan ini.
+5. Setelah deployment Ready, muat ulang domain dan pastikan About menampilkan **KLERO / 1.1.0**. Redeploy commit lama tidak menerbitkan perubahan ini.
 6. Uji endpoint, satu sesi GO lengkap, Rincian transfer, salin hasil/JSON, history/reload, kemudian cancellation saat ada request aktif. Pastikan seluruh request tes berhenti dan tidak ada hasil lengkap dari sesi dibatalkan.
-7. Bandingkan ulang dengan Ookla secara bergantian. Catat byte, durasi fase, concurrency, alasan berhenti, serta hasil tiap layanan. Pertimbangkan penggunaan data maksimal 512 MB payload per sesi Lumin.
+7. Bandingkan ulang dengan Ookla secara bergantian. Catat byte, durasi fase, concurrency, alasan berhenti, serta hasil tiap layanan. Pertimbangkan penggunaan data maksimal 512 MB payload per sesi KLERO.
 
 Panduan lengkap, struktur 44 berkas, metode, contoh perintah lokal, dan rujukan dokumentasi primer tersedia dalam `README.md` pada paket.

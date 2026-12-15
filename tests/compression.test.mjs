@@ -9,7 +9,7 @@ const serialTransfers = { warmup: false, initialConcurrency: 1, maxConcurrency: 
 
 // The controlled streams and timing entries here are test fixtures only. Real
 // gzip/Brotli HTTP transfers are exercised separately in the native-HTTP suite.
-const ORIGIN = 'https://lumin.test';
+const ORIGIN = 'https://klero.test';
 
 function setGlobal(context, name, value) {
   const original = Object.getOwnPropertyDescriptor(globalThis, name);
