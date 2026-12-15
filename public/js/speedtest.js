@@ -1,3 +1,4 @@
+import { providerSnapshot, sanitizeNetwork } from './network-context.js';
 import { measurePing } from './ping.js';
 import { measureDownload } from './download.js';
 import { measureUpload, createUploadPayload, UPLOAD_MAX_BYTES } from './upload.js';
@@ -74,10 +75,11 @@ export class SpeedtestController extends EventTarget {
     return true;
   }
 
-  async start(profileName = 'standard') {
+  async start(profileName = 'standard', network = null) {
     if (this.running) throw new TestError('Satu pengujian sedang berjalan.', 'BUSY');
     if (!Object.hasOwn(TEST_PROFILES, profileName)) throw new TestError('Profil tidak valid.', 'INVALID_OPTIONS');
     const profile = TEST_PROFILES[profileName];
+    const networkAtStart = sanitizeNetwork(network);
     const session = { controller: new AbortController(), started: performance.now(), timestamp: new Date().toISOString() };
     this.#session = session;
     const signal = session.controller.signal;
@@ -183,6 +185,7 @@ export class SpeedtestController extends EventTarget {
         timestamp: session.timestamp,
         download: download.value, upload: upload.value, ping: ping.value, jitter,
         server: info.server,
+        network: networkAtStart, provider: providerSnapshot(info.client),
         details: {
           download, upload, pingSamples: ping.samples,
           elapsedMs: performance.now() - session.started, warmupDiscarded: true,

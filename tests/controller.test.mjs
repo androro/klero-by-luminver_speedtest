@@ -83,7 +83,7 @@ test('one completed controller run measures each phase in order and emits one re
   });
   controller.addEventListener('complete', event => completed.push(event.detail.result));
   controller.addEventListener('failure', event => failures.push(event.detail));
-  const result = await controller.start();
+  const result = await controller.start('standard', { type: 'wifi', source: 'manual' });
   assert.deepEqual(phases, PHASES);
   assert.equal(controller.state, 'completed');
   assert.equal(controller.running, false);
@@ -99,7 +99,9 @@ test('one completed controller run measures each phase in order and emits one re
   assert.equal(result.upload, 20);
   assert.equal(result.client, undefined, 'displayed IP data must not enter persisted results');
   assert.deepEqual(connectionInfo, [{ ip: '1.1.1.1', isp: 'Fixture Network', asn: 'AS12345', country: 'Indonesia', lookupStatus: 'ok' }]);
-  assert.ok(!JSON.stringify(result).includes('Fixture Network'));
+  assert.deepEqual(result.provider, { name: 'Fixture Network', asn: 'AS12345' });
+  assert.deepEqual(result.network, { type: 'wifi', source: 'manual' });
+  assert.ok(!JSON.stringify(result).includes('1.1.1.1'));
   assert.equal(fixture.requests.filter(path => path === '/api/ping').length, 4);
 });
 

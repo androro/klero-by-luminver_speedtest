@@ -1,15 +1,17 @@
-# Lumin Speedtest v1.2.5 — Upload progress
+# Lumin Speedtest v1.3.0 — Test report
 
-Baseline: actual v1.2.4 ZIP extracted. Upload previously emitted samples only when server ACK completed. Download, concurrency, profile limits, endpoint, provider lookup, mobile CSS and history format retained.
-
-## Changes
-- Browser uses same-origin XMLHttpRequest POST for uploads; browser progress events update provisional running throughput, capped at approximately 10 updates/s when actual observations arrive. Non-browser / unavailable XHR falls back to Fetch and ACK-only samples. No fabricated samples or retries.
-- Per-request cumulative progress is bounded and monotonic; on ACK the in-flight counter is replaced by confirmed bytes. Warm-up is excluded. Final throughput still uses validated ACK bytes over the entire shared phase clock, including ACK latency.
-- Graph legend and metric distinguish provisional browser progress; final ACK point is marked. Browser progress can arrive irregularly or in a single event; no fixed density is guaranteed. XHR follows redirects natively; final response URL is validated and redirects are not accepted as valid results.
-- Request timeout/abort removes listeners and cancels all siblings via the existing pool. No API or environment variable changes.
+Baseline: extracted the complete v1.2.5 ZIP. Preserved all three API functions, payloads, throughput algorithms, XHR progress, graph, profiles, security configuration, and Vercel region. No runtime dependencies added. Changes: separate static documents, quality estimates, network type snapshot and provider history.
 
 ## Verification
-- Node v22.16.0: `npm run build` passed, `npm test` 154/154 passed (147 baseline + 7 new controlled XHR event tests). Target production Node 24.x unchanged.
-- New tests: progress prior to ACK and concurrent aggregation without double counting; warm-up excluded; ACK mismatch and sibling cleanup; cancel and late-event suppression; no progress event fallback; timeout; redirected response rejection.
-- Existing tests cover actual local HTTP using native Fetch, compressed downloads, profile and budget, controller, provider, and history. The new XHR tests use a controlled test double, not a real browser transport.
-- Real Chromium attempted with Playwright at http://127.0.0.1:3997; browser returned `net::ERR_BLOCKED_BY_ADMINISTRATOR`. No real-browser progress, layout or production validation claimed. Optional browser suite updated with graph/ACK checks and syntax checked. Deploy before validating graph density on real devices.
+
+- Node.js v22.16.0 in this environment; production target remains 24.x.
+- `npm run build`: passed (all page files exist, syntax validated, 1/5/10 MB payloads present).
+- `npm test`: 164/164 passed, 0 failed, 0 skipped. 154 baseline tests (one controller assertion updated to permit explicitly requested provider storage; public IP remains excluded), plus 10 new tests for scoring, boundary cases, dots/reset, physical type detection, manual selection, provider sanitization, backwards-compatible history, export, and separate page navigation structure.
+- `node --check tests/browser.mjs`: passed. Browser suite updated for standalone pages and new metadata.
+- Real local HTTP GET `/`, `/results.html`, `/about.html`: all returned 200.
+- Attempted Chromium via Playwright at `http://127.0.0.1:3000/`: `net::ERR_BLOCKED_BY_ADMINISTRATOR`. Browser visual verification, responsive runtime measurements, full end-to-end browser navigation, and clipboard remain unverified. No bypass attempted. Existing CSS and new responsive rules were inspected statically.
+- Production deployment and external provider lookup with live user IP have not been performed for this release.
+
+## Important decisions and limitations
+
+Network Information API physical type is not universally available; unknown is preserved, manual override is labeled, and effectiveType is never interpreted as physical type. The selected/detected type is a snapshot at test start, not continuous proof of network path. Provider is the detected ASN organization, not necessarily subscription ISP. Public IP is never added to result metadata. Old history has no retroactive provider or network label. Quality is a transparent Lumin-defined heuristic on complete measurements (including HTTP RTT as a proxy), not direct tests to browsing/gaming/video services. No packet-loss or loaded latency claim. Navigation away cancels any running test. On a real device, run `npm run test:browser` with Playwright after installing its optional QA dependency as described in README.

@@ -1,3 +1,5 @@
+import { sanitizeNetwork, sanitizeProvider, networkLabel, providerLabel } from './network-context.js';
+import { qualityScores, QUALITY_LABELS } from './quality.js';
 import { formatBytes, formatDate, formatNumber } from './utils.js';
 
 export const HISTORY_KEY = 'lumin-speedtest:history:v1';
@@ -140,6 +142,9 @@ export function validateResult(value) {
     },
     notes: Array.isArray(value.notes) ? value.notes.filter(note => typeof note === 'string').slice(0, 8).map(note => note.slice(0, 400)) : [],
   };
+  // Legacy records do not gain invented historical metadata.
+  if (value.network !== undefined) result.network = sanitizeNetwork(value.network);
+  if (value.provider !== undefined) result.provider = sanitizeProvider(value.provider);
   // Keep audit data, but deliberately never persist the public IP or arbitrary objects.
   result.details = {};
   const parallel = isParallelMethod(value.details?.method);
@@ -237,6 +242,8 @@ export function formatResultText(result) {
     `Upload: ${formatNumber(result.upload)} Mbps`,
     `Ping HTTP (median): ${formatNumber(result.ping)} ms`,
     `Jitter HTTP (rata-rata |ΔRTT|): ${formatNumber(result.jitter)} ms`,
+    `Jenis koneksi saat mulai: ${result.network ? networkLabel(result.network) : "Tidak tercatat"}`,
+    `Provider: ${result.provider ? providerLabel(result.provider) : "Tidak tercatat"}`,
     `Server: ${result.server?.name || 'Tidak tersedia'}${result.server?.region ? ` / ${result.server.region}` : ''}`,
     parallel
       ? 'Metode: request HTTP paralel adaptif. Total byte dihitung terhadap satu interval bersama, dari request terukur pertama sampai respons terakhir selesai. Warm-up tidak masuk hasil.'
@@ -257,6 +264,8 @@ export function formatResultText(result) {
     }
     lines.push('Request bersamaan dapat memakai koneksi HTTP yang sama; jumlah request bukan jumlah koneksi TCP.');
   }
+  const scores = qualityScores(result);
+  if (scores) lines.push(`Estimasi kualitas Lumin: ${Object.entries(scores).map(([key, score]) => `${({browsing:'Browsing',gaming:'Gaming',streaming:'Streaming',videoCall:'Video call'})[key]} ${score}/5 (${QUALITY_LABELS[score]})`).join(' · ')}. Bukan pengujian aplikasi langsung.`);
   if (result.notes?.length) lines.push(`Catatan: ${result.notes.join(' ')}`);
   return lines.join('\n');
 }

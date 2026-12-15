@@ -1,6 +1,17 @@
 # Lumin Speedtest
 
-Versi **1.2.5** — live upload progress dari XMLHttpRequest, sementara hasil akhir tetap berdasarkan ACK server. Lookup provider tanpa token, preview koneksi, layout mobile, profil, kalibrasi, kompresi, dan batas data tetap dipertahankan.
+Versi **1.3.0** — indikator kualitas koneksi, tiga halaman terpisah, jenis koneksi, dan provider pada riwayat. Engine v1.2.5 (termasuk progres upload XHR dan ACK akhir) tetap dipertahankan.
+
+## Kualitas koneksi dan riwayat (v1.3.0)
+
+- `/` (`public/index.html`): speedtest, grafik, informasi koneksi, empat indikator kualitas, hasil dan diagnostik sesi.
+- `/results.html`: riwayat, salin hasil, hapus riwayat; tidak memulai pengujian atau lookup provider.
+- `/about.html`: metode, privasi, dan tabel lengkap ambang kualitas; tidak memulai pengujian atau lookup provider.
+- Link lama `/#results` dan `/#about` diarahkan ke halaman masing-masing oleh modul frontend. Semua halaman memakai origin yang sama, jadi riwayat tetap terbaca tanpa migrasi. Navigasi keluar dari halaman speedtest saat tes aktif membatalkan sesi (perilaku pagehide yang sudah ada); tidak menyimpan hasil parsial.
+- Empat indikator Browsing, Gaming, Streaming, Video call menggunakan SVG orisinal dan lima titik. Skor 0–5 dihitung dari hasil lengkap, bukan perkiraan sebelum tes atau angka hardcoded. Ambang heuristik Lumin ditentukan dalam `public/js/quality.js` dan didokumentasikan di `/about.html#quality-method`. Streaming hanya menggunakan download; lainnya menilai download, upload, RTT HTTP dan variasi RTT. Tingkat tertinggi yang memenuhi semua ambang dipakai. Skor tidak mengukur performa layanan langsung, packet loss, loaded latency, buffer, codec atau server game. Tidak menjamin pengalaman tertentu.
+- Jenis koneksi: `navigator.connection.type` (wifi, ethernet, cellular) jika didukung. API terbatas: https://developer.mozilla.org/en-US/docs/Web/API/NetworkInformation/type. `effectiveType` tidak mengidentifikasi jenis koneksi fisik, sehingga tidak dipakai. Pilihan manual Wi-Fi, LAN, Seluler tersedia dengan label sumber manual. Unknown ditampilkan sebagai Tidak terdeteksi. Snapshot diambil saat tes dimulai; mengganti pilihan setelah hasil tidak menulis ulang riwayat.
+- Provider dan ASN dari lookup sukses saat Initialize disimpan bersama hasil, serta muncul di salinan teks/JSON. Tidak menyimpan IP publik atau objek client. Riwayat lama tanpa field ini tampil Tidak tercatat; tidak diberi metadata dari koneksi sekarang. Provider VPN/proxy dapat berbeda dari ISP asli.
+- Responsif: indikator kualitas 4 kolom desktop, 2 kolom mobile; informasi koneksi 5/3/2/1 kolom sesuai lebar layar. Tabel riwayat dan ambang kualitas mempunyai scroll internal.
 
 ## Grafik upload real-time (v1.2.5)
 
@@ -86,6 +97,8 @@ lumin-speedtest/
     server.js
   public/
     index.html
+    results.html
+    about.html
     assets/
       logo.svg
       favicon.svg
@@ -286,7 +299,7 @@ Target durasi adalah **batas lunak**: request yang sudah dimulai diselesaikan sa
 
 ## Riwayat dan privasi
 
-Kunci LocalStorage tetap `lumin-speedtest:history:v1` agar hasil sebelumnya tetap terbaca. Maksimal 20 hasil lengkap, paling baru di atas. Hasil menyimpan waktu, empat metrik, server, sampel RTT, byte/durasi/jumlah request, serta catatan metode. Hasil baru juga menyimpan basis byte, encoded/decoded bytes, content encoding, sumber ukuran, offset/durasi request, pemanasan, serta puncak dan riwayat batas paralel agar penghitungan dapat diaudit. Metode baru bernama `http-rtt-and-sustained-http-v4`; data v1/v2/v3 tetap dibaca dengan metode asalnya. Profil dan aktivitas diturunkan dari hasil valid. Maksimal 128 catatan download dan 176 upload pada v4, hingga 3 transfer pemanasan upload dan 1 download, 16 titik riwayat batas paralel per fase, dan 2.000.000 karakter JSON riwayat membatasi penggunaan storage. Riwayat versi awal tetap diberi metode asalnya. **Public IP tidak disimpan di riwayat.** Tidak ada database, akun, telemetry, atau analytics. Lookup IPWhois atau IPinfo Lite mengirim alamat IP publik pengguna ke layanan pihak ketiga ketika halaman dibuka, koneksi kembali online, halaman dipulihkan dari cache navigasi, atau GO ditekan; hasil dan IP tidak disimpan dalam riwayat atau cache aplikasi. Kebijakan privasi pihak ketiga: https://ipinfo.io/privacy-policy dan https://ipwhois.io/privacy.
+Kunci LocalStorage tetap `lumin-speedtest:history:v1` agar hasil sebelumnya tetap terbaca. Maksimal 20 hasil lengkap, paling baru di atas. Hasil menyimpan waktu, empat metrik, server, sampel RTT, byte/durasi/jumlah request, serta catatan metode. Hasil baru juga menyimpan basis byte, encoded/decoded bytes, content encoding, sumber ukuran, offset/durasi request, pemanasan, serta puncak dan riwayat batas paralel agar penghitungan dapat diaudit. Metode baru bernama `http-rtt-and-sustained-http-v4`; data v1/v2/v3 tetap dibaca dengan metode asalnya. Profil dan aktivitas diturunkan dari hasil valid. Maksimal 128 catatan download dan 176 upload pada v4, hingga 3 transfer pemanasan upload dan 1 download, 16 titik riwayat batas paralel per fase, dan 2.000.000 karakter JSON riwayat membatasi penggunaan storage. Riwayat versi awal tetap diberi metode asalnya. **Public IP tidak disimpan di riwayat.** Tidak ada database, akun, telemetry, atau analytics. Lookup IPWhois atau IPinfo Lite mengirim alamat IP publik pengguna ke layanan pihak ketiga ketika halaman dibuka, koneksi kembali online, halaman dipulihkan dari cache navigasi, atau GO ditekan; IP tidak disimpan dalam riwayat atau cache aplikasi; nama organisasi dan ASN kini disimpan bersama hasil lengkap. Kebijakan privasi pihak ketiga: https://ipinfo.io/privacy-policy dan https://ipwhois.io/privacy.
 
 Data storage divalidasi, field yang tidak dikenal dibuang, dan semua output teks menggunakan `textContent`. Jika storage tidak tersedia/penuh/rusak, UI memberi tahu pengguna dan hasil yang sedang aktif tetap dapat disalin. Menekan Hapus riwayat menghapus data untuk origin ini. Browser normal tetap mengirim metadata request yang diperlukan kepada hosting; penyedia hosting dapat memiliki log infrastruktur di luar pengelolaan aplikasi.
 
@@ -326,11 +339,11 @@ npx vercel
 npx vercel --prod
 ```
 
-CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.2.5 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
+CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.3.0 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
 
 ### Memperbarui deployment yang sudah ada
 
-Ganti source proyek dengan isi paket 1.2.5, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.2.5 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.2.5; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
+Ganti source proyek dengan isi paket 1.3.0, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.3.0 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.3.0; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
 
 ## Pengujian
 
@@ -405,4 +418,4 @@ Keputusan implementasi diperiksa terhadap dokumentasi berikut pada 14 Desember 2
 
 ## Perbaikan responsive v1.2.3
 
-Grid koneksi menampilkan empat kartu desktop, dua kolom pada mobile menengah, satu kolom pada <=380 px. Grid utama, diagnostics dan about memakai `minmax(0, 1fr)`; child flex/grid boleh menyusut, alamat IPv6 dan teks panjang dapat membungkus, tombol dan select menyesuaikan lebar, tabel riwayat dan request memiliki area scroll horizontal internal. Tidak ada `overflow-x: hidden` global untuk menyamarkan overflow. Browser suite menyertakan pemeriksaan layout dan provider dan IPv6; navigasi localhost pada Chromium lingkungan pengembangan diblokir administrator, sehingga hasil visual belum terverifikasi.
+Grid koneksi menampilkan lima kartu desktop, tiga kolom pada tablet, dua kolom pada mobile menengah, satu kolom pada <=380 px. Grid utama, diagnostics dan about memakai `minmax(0, 1fr)`; child flex/grid boleh menyusut, alamat IPv6 dan teks panjang dapat membungkus, tombol dan select menyesuaikan lebar, tabel riwayat dan request memiliki area scroll horizontal internal. Tidak ada `overflow-x: hidden` global untuk menyamarkan overflow. Browser suite menyertakan pemeriksaan layout dan provider dan IPv6; navigasi localhost pada Chromium lingkungan pengembangan diblokir administrator, sehingga hasil visual belum terverifikasi.

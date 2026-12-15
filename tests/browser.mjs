@@ -96,6 +96,7 @@ try {
       return addPoint.call(this, point);
     };
   });
+  await page.selectOption('#network-select', 'wifi');
   await page.click('#start-test');
   await page.waitForFunction(() => !document.getElementById('result-summary').hidden, null, { timeout: 125_000 });
   assert.equal(errors.length, 0, JSON.stringify(errors));
@@ -105,6 +106,9 @@ try {
   assert.equal(stored.length, 1);
   const result = stored[0];
   assert.equal(result.details.method, 'http-rtt-and-sustained-http-v4');
+  assert.deepEqual(result.network, { type: 'wifi', source: 'manual' });
+  assert.equal(await page.locator('.quality-item').count(), 4);
+  assert.ok((await page.locator('.quality-rating').allTextContents()).every(s => /[0-5]\/5/.test(s)));
   const uploadGraphSamples = await page.evaluate(() => window.uploadGraphSamples);
   assert.ok(uploadGraphSamples.length > 0);
   assert.equal(uploadGraphSamples.at(-1).byteBasis, 'server-ack');
@@ -161,10 +165,19 @@ try {
   assert.equal(diagnosticCopy.client, undefined);
   assert.ok(diagnosticCopy.details.download.transfers.every(item => item.url === undefined && item.payload === undefined));
   check('Copy bounded request diagnostics without IP, URLs, or upload contents');
+  await page.click('.site-nav a[href="/results.html"]');
+  await page.waitForSelector('#history-table:not([hidden])');
+  assert.match(await page.locator('.history-network').textContent(), /Wi-Fi.*manual/);
+  assert.equal(await page.locator('#start-test').count(), 0);
   await page.reload();
   await page.waitForSelector('#history-table:not([hidden])');
   assert.equal(await page.locator('#history-body tr').count(), 1);
-  check('History survives reload');
+  check('Separate history page survives reload and preserves network snapshot');
+  await page.click('.site-nav a[href="/about.html"]');
+  assert.equal(await page.locator('#quality-method').count(), 1);
+  assert.equal(await page.locator('#start-test').count(), 0);
+  await page.click('.site-nav a[href="/"]');
+  await page.waitForFunction(() => document.getElementById('server-value').textContent === 'Server lokal · development');
 
   // Hold a real download request before headers to exercise UI cancellation.
   // The native-Fetch suite separately cancels a partially received HTTP stream.
@@ -188,7 +201,7 @@ try {
   await page.waitForTimeout(350);
   assert.equal(testRequests.length, countAtCancel);
   assert.equal(outstanding.size, 0);
-  assert.equal(await page.locator('#history-body tr').count(), 1);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('lumin-speedtest:history:v1')).length), 1);
   check('Cancel stops active request, schedules no later transfers, and saves no partial history');
 
   const errorsBeforeFailure = errors.length;
@@ -196,11 +209,12 @@ try {
   await page.click('#start-test');
   await page.waitForSelector('#error-notice:not([hidden])');
   assert.match(await page.locator('#error-message').textContent(), /503/);
-  assert.equal(await page.locator('#history-body tr').count(), 1);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('lumin-speedtest:history:v1')).length), 1);
   assert.equal(await page.locator('#result-summary').isVisible(), false);
   check('HTTP failure is visible and does not create a completed result', { expectedConsoleErrors: errors.length - errorsBeforeFailure });
   await page.unroute('**/api/ping?*');
 
+  await page.click('.site-nav a[href="/results.html"]');
   await page.click('#clear-history');
   assert.equal(await page.locator('#history-body tr').count(), 0);
   assert.equal(await page.evaluate(() => localStorage.getItem('lumin-speedtest:history:v1')), null);

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b1011">
+    <meta name="description" content="Ukur download, upload, ping, dan variasi RTT HTTP dengan Lumin Speedtest. Ringan, transparan, dan tanpa akun.">
+    <meta name="color-scheme" content="dark">
+    <title>Lumin Speedtest — Riwayat</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+    <script type="module" src="/js/history-page.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#results">Langsung ke konten</a>
+    <svg class="icon-definitions" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="icon-arrow-down" viewBox="0 0 24 24"><path d="M12 4v16m-6-6 6 6 6-6M5 4h14"/></symbol>
+      <symbol id="icon-arrow-up" viewBox="0 0 24 24"><path d="M12 20V4m-6 6 6-6 6 6M5 20h14"/></symbol>
+      <symbol id="icon-pulse" viewBox="0 0 24 24"><path d="M2 12h4l3-8 5 16 3-8h5"/></symbol>
+      <symbol id="icon-jitter" viewBox="0 0 24 24"><path d="M4 8v8m5-12v16m6-13v10m5-7v4"/></symbol>
+      <symbol id="icon-network" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="6" rx="1.5"/><path d="M12 9v5M4 17v-3h16v3"/><rect x="1" y="17" width="6" height="4" rx="1"/><rect x="17" y="17" width="6" height="4" rx="1"/><path d="M12 14v7"/></symbol>
+      <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+      <symbol id="icon-repeat" viewBox="0 0 24 24"><path d="M20 8a8 8 0 1 0 .4 7M20 3v5h-5"/></symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="icon-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9S4 17 4 12V6l8-3Z"/><path d="m8 12 3 3 5-6"/></symbol>
+      <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.5"/></symbol>
+      <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    </svg>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/" aria-label="Lumin Speedtest — beranda">
+          <img class="brand-symbol" src="/assets/logo.svg" alt="" width="34" height="34">
+          <span class="brand-wordmark">lumin<span class="brand-divider"></span><span class="brand-product">speedtest</span></span>
+        </a>
+        <nav class="site-nav" aria-label="Navigasi utama">
+          <a class="nav-link" href="/">Speedtest</a>
+          <a class="nav-link is-active" aria-current="page" href="/results.html">Results</a>
+          <a class="nav-link" href="/about.html">About</a>
+        </nav>
+        <div class="connection-indicator"><span class="status-dot" aria-hidden="true"></span><span id="connection-status" role="status">Memeriksa koneksi</span></div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section id="results" class="history-section" aria-labelledby="history-title">
+        <div class="section-heading"><div><p class="eyebrow">YOUR CONNECTION, OVER TIME</p><h2 id="history-title">Riwayat pengujian <span id="history-count" class="count-badge">0</span></h2><p>20 hasil terakhir, termasuk jenis koneksi saat mulai dan provider yang terdeteksi. Tersimpan di browser ini.</p></div><button id="clear-history" class="button button-quiet" type="button" disabled>Hapus riwayat</button></div>
+        <p id="storage-notice" class="notice notice-warning" role="status" hidden></p>
+        <div class="panel history-panel">
+          <div id="history-empty" class="history-empty"><span class="history-empty-icon"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg></span><div><h3>Setiap koneksi punya cerita.</h3><p>Hasil pengujian pertama Anda akan muncul di sini.</p></div><a href="/" class="text-link">Mulai pengujian <span aria-hidden="true">↗</span></a></div>
+          <div id="history-table" class="table-scroll" tabindex="0" role="region" aria-label="Riwayat pengujian, dapat digulir" hidden><table><caption class="sr-only">Riwayat hasil pengujian kecepatan internet</caption><thead><tr><th scope="col">Waktu</th><th scope="col"><span class="table-download">↓</span> Download <small>Mbps</small></th><th scope="col"><span class="table-upload">↑</span> Upload <small>Mbps</small></th><th scope="col">Jenis koneksi</th><th scope="col">Provider jaringan</th><th scope="col">Ping <small>ms</small></th><th scope="col">Jitter <small>ms</small></th><th scope="col"><span class="sr-only">Salin hasil</span></th></tr></thead><tbody id="history-body"></tbody></table></div>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="site-footer container"><a class="footer-brand" href="/"><img src="/assets/logo.svg" alt="" width="22" height="22"><span>LUMIN SPEEDTEST</span></a><p>Built for a clearer connection.</p><a href="/about.html">Metode &amp; transparansi <span aria-hidden="true">↗</span></a></footer>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

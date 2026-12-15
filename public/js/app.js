@@ -1,9 +1,11 @@
+import { detectNetwork, networkLabel } from './network-context.js';
+import { renderQuality } from './quality.js';
 import { SpeedtestController, TEST_PROFILES, fetchConnectionInfo } from './speedtest.js';
 import { createConnectionPreview } from './connection-preview.js';
 import { connectionPresentation } from './connection-presentation.js';
 import { Gauge } from './gauge.js';
 import { LiveGraph } from './graph.js';
-import { clearHistory, copyDiagnostics, copyResult, HISTORY_KEY, loadHistory, isParallelMethod, saveResult, transferActivity } from './results.js';
+import { copyDiagnostics, copyResult, saveResult, transferActivity } from './results.js';
 import { formatBytes, formatDate, formatNumber } from './utils.js';
 
 const $ = id => document.getElementById(id);
@@ -25,7 +27,7 @@ const phases = {
   error: ['Terhenti', 'Pengujian tidak selesai.', 'Lihat pesan kegagalan di atas. Hasil parsial tidak disimpan.'],
 };
 let currentResult = null;
-let history = [];
+let sessionNetwork = null;
 let toastTimer;
 let lastState = 'idle';
 let infoNotes = [];
@@ -138,62 +140,9 @@ function setConnectionStatus() {
   if (offline && controller.running) controller.cancel('Koneksi perangkat terputus. Pengujian dibatalkan.');
 }
 
-function setStorageNotice(warning) {
-  $('storage-notice').textContent = warning || '';
-  $('storage-notice').hidden = !warning;
-}
-
-function renderHistory(state) {
-  history = state.items;
-  setStorageNotice(state.warning);
-  $('history-count').textContent = String(history.length);
-  $('history-table').hidden = history.length === 0;
-  $('history-empty').hidden = history.length !== 0;
-  $('clear-history').disabled = controller.running || (!history.length && !state.warning);
-  const fragment = document.createDocumentFragment();
-  for (const result of history) {
-    const row = document.createElement('tr');
-    const dateCell = document.createElement('td');
-    const time = document.createElement('time');
-    time.dateTime = result.timestamp;
-    time.textContent = formatDate(result.timestamp);
-    dateCell.append(time);
-    if (result.server?.platform === 'local') {
-      const tag = document.createElement('small');
-      tag.textContent = ' · Lokal';
-      dateCell.append(tag);
-    }
-    const method = document.createElement('small');
-    method.textContent = isParallelMethod(result.details?.method) ? `Paralel adaptif${result.details.profile ? ' · ' + result.details.profile : ''}` : 'Berurutan · versi sebelumnya';
-    dateCell.append(document.createElement('br'), method);
-    row.append(dateCell);
-    for (const name of ['download', 'upload', 'ping', 'jitter']) {
-      const cell = document.createElement('td');
-      cell.textContent = formatNumber(result[name]);
-      if (name === 'download' || name === 'upload') cell.className = `table-${name}`;
-      if (name === 'download' && result.details?.download?.byteBasis) {
-        const basis = document.createElement('small');
-        basis.textContent = result.details.download.byteBasis === 'decoded-body' ? 'payload setelah dekompresi' : 'body HTTP';
-        cell.append(document.createElement('br'), basis);
-      }
-      row.append(cell);
-    }
-    const action = document.createElement('td');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'button button-quiet history-copy';
-    button.dataset.copyId = result.id;
-    button.textContent = 'Salin';
-    button.setAttribute('aria-label', `Salin hasil ${formatDate(result.timestamp)}`);
-    action.append(button);
-    row.append(action);
-    fragment.append(row);
-  }
-  $('history-body').replaceChildren(fragment);
-}
-
 function resetTest() {
   currentResult = null;
+  renderQuality($('connection-quality'), null);
   infoNotes = [];
   warmingPhase = null;
   $('result-summary').hidden = true;
@@ -240,7 +189,7 @@ function setState({ state, progress, message }) {
   $('cancel-test').hidden = !running;
   $('cancel-test').disabled = false;
   $('test-again').disabled = running;
-  $('clear-history').disabled = running || (!history.length && $('storage-notice').hidden);
+  $('network-select').disabled = running || startPending;
   document.querySelector('.test-layout').setAttribute('aria-busy', String(running));
   document.querySelector('.graph-panel').classList.toggle('is-live', running && ['download', 'upload'].includes(state));
   for (const name of ['download', 'upload', 'ping', 'jitter']) {
@@ -265,6 +214,10 @@ async function startTest() {
   if (controller.running || startPending) return;
   startPending = true;
   const profile = profileSelect.value;
+  sessionNetwork = detectNetwork($('network-select').value);
+  $('network-value').textContent = networkLabel(sessionNetwork);
+  $('network-select').disabled = true;
+  $('network-hint').textContent = 'Jenis koneksi saat tes dimulai.';
   profileSelect.disabled = true;
   resetTest();
   let started = false;
@@ -281,11 +234,11 @@ async function startTest() {
           return;
         }
         started = true;
-        await controller.start(profile);
+        await controller.start(profile, sessionNetwork);
       });
     } else {
       started = true;
-      await controller.start(profile);
+      await controller.start(profile, sessionNetwork);
     }
   } catch (error) {
     $('error-message').textContent = error.message || 'Pengujian gagal. Silakan coba lagi.';
@@ -293,6 +246,7 @@ async function startTest() {
   } finally {
     startPending = false;
     profileSelect.disabled = false;
+    $('network-select').disabled = false;
     setConnectionStatus();
     if (!started) refreshConnectionPreview();
   }
@@ -446,7 +400,9 @@ controller.addEventListener('complete', ({ detail }) => {
   $('result-summary').hidden = false;
   $('copy-result').disabled = false;
   renderDiagnostics(currentResult);
-  renderHistory(saveResult(currentResult));
+  renderQuality($('connection-quality'), currentResult);
+  const saved = saveResult(currentResult);
+  if (saved.warning) { $('summary-detail').textContent += ` ${saved.warning}`; showToast(saved.warning); }
 }, listenerOptions);
 
 $('start-test').addEventListener('click', startTest, listenerOptions);
@@ -471,19 +427,6 @@ $('copy-diagnostics').addEventListener('click', async () => {
   try { await copyDiagnostics(currentResult); showToast('Rincian transfer berhasil disalin tanpa IP atau payload.'); }
   catch (error) { showToast(error.message); }
 }, listenerOptions);
-$('history-body').addEventListener('click', async event => {
-  const button = event.target.closest('[data-copy-id]');
-  const result = button && history.find(item => item.id === button.dataset.copyId);
-  if (!result) return;
-  try { await copyResult(result); showToast('Hasil riwayat berhasil disalin.'); }
-  catch (error) { showToast(error.message); }
-}, listenerOptions);
-$('clear-history').addEventListener('click', () => {
-  if (controller.running) return;
-  const state = clearHistory();
-  renderHistory(state);
-  showToast(state.warning || 'Riwayat pengujian dihapus.');
-}, listenerOptions);
 window.addEventListener('online', () => {
   setConnectionStatus();
   refreshConnectionPreview();
@@ -492,9 +435,6 @@ window.addEventListener('offline', () => {
   void connectionPreview.cancel();
   renderConnectionStatus('Perangkat offline');
   setConnectionStatus();
-}, listenerOptions);
-window.addEventListener('storage', event => {
-  if (event.key === HISTORY_KEY || event.key === null) renderHistory(loadHistory());
 }, listenerOptions);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && controller.running) controller.cancel('Tab menjadi tidak aktif. Ulangi pengujian di tab aktif agar waktu pengukuran konsisten.');
@@ -512,16 +452,24 @@ window.addEventListener('pageshow', event => {
   if (event.persisted) { setConnectionStatus(); refreshConnectionPreview(); }
 }, listenerOptions);
 
-const updateNav = () => {
-  const hash = ['#speedtest', '#results', '#about'].includes(location.hash) ? location.hash : '#speedtest';
-  document.querySelectorAll('.nav-link').forEach(link => {
-    const active = link.getAttribute('href') === hash;
-    link.classList.toggle('is-active', active);
-    if (active) link.setAttribute('aria-current', 'location'); else link.removeAttribute('aria-current');
-  });
-};
-window.addEventListener('hashchange', updateNav, listenerOptions);
-renderHistory(loadHistory());
+// Keep previously shared hash URLs working, while using actual static pages.
+function legacyRoute() {
+  if (location.hash === '#results') location.replace('/results.html');
+  else if (location.hash === '#about') location.replace('/about.html');
+}
+function updateNetworkPreview() {
+  if (controller.running || startPending || currentResult) return;
+  $('network-value').textContent = networkLabel(detectNetwork($('network-select').value));
+}
+$('network-select').addEventListener('change', () => {
+  if (!controller.running && !startPending) {
+    if (!currentResult) $('network-value').textContent = networkLabel(detectNetwork($('network-select').value));
+    $('network-hint').textContent = currentResult ? 'Pilihan untuk tes berikutnya; riwayat tidak berubah.' : 'Pilih manual jika tidak terdeteksi.';
+  }
+}, listenerOptions);
+navigator.connection?.addEventListener?.('change', updateNetworkPreview, listenerOptions);
+window.addEventListener('hashchange', legacyRoute, listenerOptions);
+legacyRoute();
 setConnectionStatus();
-updateNav();
+updateNetworkPreview();
 refreshConnectionPreview();
