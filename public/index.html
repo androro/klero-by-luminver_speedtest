@@ -82,7 +82,7 @@
         <noscript><p class="notice notice-error">Aktifkan JavaScript untuk melakukan pengujian jaringan. Semua hasil dihitung dari transfer data aktual di browser Anda.</p></noscript>
         <div id="error-notice" class="notice notice-error" role="alert" hidden><svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg><p id="error-message"></p></div>
 
-        <div class="test-layout is-compact">
+        <div class="test-layout is-compact" data-test-state="idle">
           <section class="panel gauge-panel" aria-label="Kontrol pengujian kecepatan">
             <div class="panel-header gauge-panel-header">
               <div class="panel-title"><span class="tiny-signal" aria-hidden="true"><i></i><i></i><i></i></span><h2>Pengujian</h2></div>
@@ -108,7 +108,7 @@
                 <span class="gauge-unit" id="gauge-unit">Mbps</span>
               </div>
               <div class="gauge-actions">
-                <button id="start-test" class="go-button" type="button" aria-label="Mulai speedtest">GO<svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></button>
+                <button id="start-test" class="go-button" type="button" aria-label="Mulai speedtest">GO</button>
                 <button id="cancel-test" class="cancel-button" type="button" hidden><span class="cancel-square" aria-hidden="true"></span>Batalkan</button>
               </div>
             </div>
@@ -122,7 +122,7 @@
               <div class="phase-steps" aria-hidden="true"><span data-step="ping">Latency</span><span data-step="download">Download</span><span data-step="upload">Upload</span><span data-step="completed">Selesai</span></div>
             </div>
             <div class="profile-control"><label for="test-profile">Profil pengujian</label><select id="test-profile"><option value="standard" selected>Standar · maks. 512 MB</option><option value="economy">Hemat · maks. 48 MB</option><option value="performance">Performa tinggi · maks. 1.280 MB</option></select></div>
-            <p class="gauge-footnote"><svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg><span>Kuota tes maks. <strong id="test-data-budget">512 MB</strong> (di luar overhead). IP dapat dikirim untuk deteksi provider. <a href="/about.html#privacy">Privasi</a></span></p>
+            <p class="gauge-footnote"><svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg><span>Kuota maks. <strong id="test-data-budget">512 MB</strong>. IP digunakan untuk deteksi provider. <a href="/about.html#privacy">Privasi</a></span></p>
           </section>
 
           <div class="telemetry-stack" hidden>

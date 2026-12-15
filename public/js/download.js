@@ -7,6 +7,12 @@ export const DOWNLOAD_PAYLOADS = Object.freeze([
   { bytes: 5_000_000, path: '/assets/payloads/5mb.bin' },
   { bytes: 10_000_000, path: '/assets/payloads/10mb.bin' },
 ]);
+const SMALL_PAYLOADS = Object.freeze([
+  { bytes: 4_000, path: '/assets/payloads/4kb.bin' },
+  { bytes: 16_000, path: '/assets/payloads/16kb.bin' },
+  { bytes: 64_000, path: '/assets/payloads/64kb.bin' },
+  { bytes: 256_000, path: '/assets/payloads/256kb.bin' },
+]);
 const positiveBytes = value => Number.isSafeInteger(value) && value > 0;
 
 function contentLength(response) {
@@ -39,6 +45,7 @@ async function receivePayload(task, { signal, requestId, startedAt }, timeoutMs,
     throwIfAborted(scope.signal);
     response = await fetch(task.url, { signal: scope.signal, cache: 'no-store', credentials: 'same-origin', redirect: 'error' });
     const headersAt = performance.now();
+    scope.touch();
     if (!response.ok) throw responseError(response);
     const type = response.headers.get('Content-Type') || '';
     const contentEncoding = (response.headers.get('Content-Encoding') || 'identity').trim().toLowerCase() || 'identity';
@@ -54,6 +61,7 @@ async function receivePayload(task, { signal, requestId, startedAt }, timeoutMs,
         throwIfAborted(scope.signal);
         if (chunk.done) { done = true; break; }
         received += chunk.value.byteLength;
+        if (chunk.value.byteLength > 0) scope.touch();
         if (received > task.bytes) throw new TestError('Ukuran file download melebihi ukuran yang diharapkan.', 'INVALID_PAYLOAD');
         onProgress({ requestId, decodedBytes: received, requestSize: task.bytes,
           compressed, streaming, now: performance.now() });
@@ -114,7 +122,7 @@ function transferDiagnostics(report, phaseStartedAt) {
 export async function measureDownload({
   signal, targetMs = 12_000, timeoutMs = 25_000,
   maxBytes = 256_000_000, maxRequests = 64, initialConcurrency = 2, maxConcurrency = 8,
-  adaptive = true, warmup = true, onSample = () => {}, onProgress = () => {},
+  adaptive = true, warmup = true, resilient = false, onSample = () => {}, onProgress = () => {},
   onWarmup = () => {}, onConcurrencyChange = () => {}, onMeasuredStart = () => {},
 } = {}) {
   throwIfAborted(signal);
@@ -124,6 +132,8 @@ export async function measureDownload({
       !Number.isInteger(maxConcurrency) || maxConcurrency < initialConcurrency || maxConcurrency > 8) {
     throw new TestError('Konfigurasi pengukuran download tidak valid.', 'INVALID_OPTIONS');
   }
+  const sizes = resilient && warmup ? [...SMALL_PAYLOADS, ...DOWNLOAD_PAYLOADS] : DOWNLOAD_PAYLOADS;
+  const pilotPayload = resilient && warmup ? SMALL_PAYLOADS[1] : DOWNLOAD_PAYLOADS[0];
   const makeTask = payload => ({ ...payload, url: cacheBust(payload.path) });
   const warmupResult = { bytes: 0, durationMs: 0, requests: 0, excluded: true, transfers: [] };
   let lastRequestMs = 0;
@@ -131,14 +141,14 @@ export async function measureDownload({
   let streaming = true;
   let compressionDetected = false;
   const skipReason = !warmup ? 'disabled' : maxRequests < 2 ? 'request-budget'
-    : maxBytes < DOWNLOAD_PAYLOADS[0].bytes * 2 ? 'data-budget' : null;
+    : maxBytes < pilotPayload.bytes * 2 ? 'data-budget' : null;
   if (skipReason) {
     warmupResult.reason = skipReason;
     onWarmup({ state: 'skipped', bytes: 0, durationMs: 0, requests: 0, reason: skipReason });
   } else {
     onWarmup({ state: 'started', bytes: 0, durationMs: 0, requests: 0 });
     throwIfAborted(signal);
-    const task = makeTask(DOWNLOAD_PAYLOADS[0]);
+    const task = makeTask(pilotPayload);
     const startedAt = performance.now();
     const report = await receivePayload(task, { signal, requestId: 0, startedAt }, timeoutMs);
     warmupResult.bytes = report.decodedBytes;
@@ -211,7 +221,8 @@ export async function measureDownload({
   };
 
   // Warm-up detects browsers that buffer complete responses: cap allocations.
-  const poolMax = streaming ? maxConcurrency : Math.min(2, maxConcurrency);
+  const slowLink = resilient && warmupResult.requests > 0 && lastRequestMs > 2000;
+  const poolMax = slowLink ? 1 : streaming ? maxConcurrency : Math.min(2, maxConcurrency);
   const result = await runTransferPool({
     signal, targetMs, maxBytes: maxBytes - warmupResult.bytes,
     maxRequests: maxRequests - warmupResult.requests,
@@ -219,6 +230,14 @@ export async function measureDownload({
     onStart: ({ startedAt }) => { phaseStartedAt = startedAt; lastActivityAt = startedAt; onMeasuredStart(startedAt); },
     onConcurrencyChange: event => { currentConcurrency = event.concurrency; onConcurrencyChange(event); },
     chooseTask: ({ remainingBytes, requestIndex, elapsedMs }) => {
+      if (resilient && warmupResult.requests) {
+        const available = sizes.filter(item => item.bytes <= remainingBytes);
+        const rate = lastRequestBytes / Math.max(1, lastRequestMs);
+        // Grow from actual pilot rate; limit estimated duration on slower paths.
+        const allowed = Math.max(4000, Math.min(lastRequestBytes * 8, rate * 4000 / Math.max(1, slowLink ? 1 : Math.min(2, poolMax))));
+        const payload = available.filter(item => item.bytes <= allowed).at(-1) || available[0];
+        return payload ? makeTask(payload) : null;
+      }
       const preferred = DOWNLOAD_PAYLOADS[Math.min(requestIndex + warmupResult.requests, DOWNLOAD_PAYLOADS.length - 1)];
       const allowedMs = Math.min(timeoutMs * 0.65, Math.max(3000, targetMs - elapsedMs));
       const available = DOWNLOAD_PAYLOADS.filter(item => item.bytes <= preferred.bytes && item.bytes <= remainingBytes);

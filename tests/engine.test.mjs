@@ -362,3 +362,21 @@ test('browser upload payloads contain random bytes and enforce the hard per-requ
   assert.ok(deflateRawSync(bytes).length >= bytes.length * 0.99);
   for (const size of [0, -1, 4_000_001]) assert.throws(() => createUploadPayload(size), RangeError);
 });
+
+
+test('resilient download starts with a small pilot and uses smaller tasks on slow connections', async context => {
+  const clock = clockFor(context);
+  const calls = [];
+  context.mock.method(globalThis, 'fetch', async url => {
+    const bytes = Number(/(\d+)kb\.bin/.exec(url)?.[1]) * 1000;
+    assert.ok(bytes > 0 && bytes <= 16000, url);
+    calls.push(bytes);
+    return streamResponse(clock, { bytes, durationMs: 8000 }).response;
+  });
+  const result = await measureDownload({ resilient:true, warmup:true, maxRequests:3, targetMs:12000, initialConcurrency:2, maxConcurrency:8 });
+  assert.equal(calls[0], 16000);
+  assert.equal(result.concurrencyPeak, 1);
+  assert.equal(result.warmup.bytes, 16000);
+  assert.equal(result.bytes, calls.slice(1).reduce((a,b)=>a+b,0));
+  assert.equal(result.value, result.bytes * 8 / result.durationMs / 1000);
+});

@@ -85,8 +85,8 @@ export class SpeedtestController extends EventTarget {
     this.#session = session;
     const signal = session.controller.signal;
     const timer = setTimeout(() => session.controller.abort(new TestError(
-      'Pengujian melewati batas 120 detik. Tidak ada hasil lengkap yang disimpan.', 'SESSION_TIMEOUT'
-    )), this.options.sessionTimeoutMs ?? 120_000);
+      'Pengujian melewati batas 10 menit. Tidak ada hasil lengkap yang disimpan.', 'SESSION_TIMEOUT'
+    )), this.options.sessionTimeoutMs ?? 600_000);
     let payload = null;
     let result = null;
     let failed = null;
@@ -114,7 +114,7 @@ export class SpeedtestController extends EventTarget {
 
       this.transition('ping', 5);
       const ping = await measurePing({
-        ...this.options.ping, signal,
+        timeoutMs: 30_000, ...this.options.ping, signal,
         onSample: sample => {
           this.emit('pingprogress', sample);
           this.transition('ping', 5 + sample.index / sample.total * 15);
@@ -154,7 +154,7 @@ export class SpeedtestController extends EventTarget {
 
       this.transition('download', 25);
       const { measurement: download, latency: downloadLatency } = await measureWithLoadedLatency('download', onMeasuredStart => measureDownload({
-        ...profile.download, ...this.options.download, signal, onMeasuredStart,
+        ...profile.download, resilient: true, timeoutMs: 60_000, ...this.options.download, signal, onMeasuredStart,
         onSample: data => sample('download', data),
         onWarmup: data => throughputWarmup('download', data),
         onConcurrencyChange: data => concurrencyChange('download', data),
@@ -162,7 +162,7 @@ export class SpeedtestController extends EventTarget {
           throwIfAborted(signal);
           this.emit('downloadprogress', data);
         },
-      }), { signal, enabled: this.options.loadedLatency === true });
+      }), { signal, enabled: this.options.loadedLatency === true, timeoutMs: 15_000 });
       this.emit('loadedlatency', { phase: 'download', latency: downloadLatency });
       this.emit('metric', { name: 'download', value: download.value, details: download });
       if (!download.streaming) warn('Browser memakai pembacaan download penuh; grafik diperbarui setelah tiap file selesai.');
@@ -172,12 +172,12 @@ export class SpeedtestController extends EventTarget {
 
       this.transition('upload', 60);
       const { measurement: upload, latency: uploadLatency } = await measureWithLoadedLatency('upload', onMeasuredStart => measureUpload({
-        ...profile.upload, ...this.options.upload, signal, onMeasuredStart, payload, maxRequestBytes: info.limits.uploadMaxBytes,
+        ...profile.upload, resilient: true, timeoutMs: 60_000, ...this.options.upload, signal, onMeasuredStart, payload, maxRequestBytes: info.limits.uploadMaxBytes,
         onSample: data => sample('upload', data),
         onWarmup: data => throughputWarmup('upload', data),
         onConcurrencyChange: data => concurrencyChange('upload', data),
         onActivity: data => this.emit('uploadactivity', data),
-      }), { signal, enabled: this.options.loadedLatency === true });
+      }), { signal, enabled: this.options.loadedLatency === true, timeoutMs: 15_000 });
       this.emit('loadedlatency', { phase: 'upload', latency: uploadLatency });
       this.emit('metric', { name: 'upload', value: upload.value, details: upload });
       durationNote('upload', upload);

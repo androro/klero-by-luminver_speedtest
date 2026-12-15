@@ -149,7 +149,9 @@ function updateTestView(state) {
   const telemetry = document.querySelector('.telemetry-stack');
   const revealGraph = active && telemetry.hidden;
   document.querySelector('.test-layout').classList.toggle('is-compact', !active);
-  document.querySelector('.page-heading').hidden = !active;
+  // Keep the gauge at the same location when results are revealed.
+  document.querySelector('.test-layout').dataset.testState = state;
+  document.querySelector('.page-heading').hidden = true;
   telemetry.hidden = !active;
   $('connection-quality').hidden = !complete;
   document.querySelector('.measurement-note').hidden = !complete;
@@ -194,6 +196,7 @@ function setState({ state, progress }) {
   const [label, status, detail] = phases[state] || phases.idle;
   $('phase-label').textContent = label;
   $('progress-bar').value = progress;
+  document.querySelector('.test-layout').dataset.testState = state;
   $('progress-bar').setAttribute('aria-valuetext', `Tahap ${label}; persentase menunjukkan tahapan, bukan estimasi waktu.`);
   if (changed) {
     $('test-status').textContent = status;
@@ -237,7 +240,8 @@ function setState({ state, progress }) {
 
 function publicError(error) {
   if (error?.code === 'RATE_LIMIT' || error?.code === 'BUSY') return 'Terlalu banyak pengujian. Tunggu sebentar, lalu coba lagi.';
-  if (error?.code === 'TIMEOUT' || error?.code === 'SESSION_TIMEOUT') return 'Koneksi terlalu lama merespons. Silakan coba lagi.';
+  if (error?.code === 'TIMEOUT') return 'Tidak ada respons selama beberapa saat. Periksa koneksi atau coba lagi.';
+  if (error?.code === 'SESSION_TIMEOUT') return 'Tes mencapai batas 10 menit. Coba profil Hemat.';
   return 'Pengujian gagal. Periksa koneksi internet, lalu coba lagi.';
 }
 
@@ -245,7 +249,7 @@ async function startTest() {
   if (controller.running || startPending) return;
   startPending = true;
   const profile = profileSelect.value;
-  sessionNetwork = detectNetwork(networkPreference);
+  sessionNetwork = detectNetwork(networkPreference, navigator, previewClient);
   renderNetwork(sessionNetwork);
   closeNetworkEditor();
   setNetworkControlsDisabled(true);
@@ -452,6 +456,10 @@ function renderNetwork(network) {
   const view = networkPresentation(network);
   $('network-value').textContent = view.label;
   $('network-hint').textContent = view.hint;
+  // Only a directly reported physical connection is certain enough to hide editing.
+  const detected = network?.source === 'browser';
+  $('network-edit').hidden = detected;
+  if (detected) closeNetworkEditor();
 }
 function updateNetworkPreview() {
   if (controller.running || startPending) return;
@@ -479,7 +487,7 @@ $('network-select').addEventListener('change', () => {
   const persisted = saveNetworkPreference(networkPreference);
   updateNetworkPreview();
   closeNetworkEditor();
-  $('network-edit').focus({ preventScroll: true });
+  if (!$('network-edit').hidden) $('network-edit').focus({ preventScroll: true });
   if (!persisted) showToast('Pilihan berlaku untuk halaman ini saja.');
 }, listenerOptions);
 $('network-select').addEventListener('keydown', event => {

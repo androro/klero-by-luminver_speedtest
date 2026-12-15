@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { createDevServer } from '../scripts/dev.mjs';
+import { measureDownload } from '../public/js/download.js';
 import { SpeedtestController, PHASES } from '../public/js/speedtest.js';
 import { validateResult } from '../public/js/results.js';
 import pingHandler from '../api/ping.js';
@@ -121,7 +122,7 @@ test('real HTTP controller completes ping, jitter, streamed download and acknowl
   }
 });
 
-function slowTransferServer() {
+function slowTransferServer({ stall = false } = {}) {
   const observations = { bytesWritten: 0, activeStreams: 0, closed: false };
   let reportClosed;
   const closed = new Promise(resolve => { reportClosed = resolve; });
@@ -146,6 +147,7 @@ function slowTransferServer() {
           bytes += length;
           observations.bytesWritten += length;
         }
+        if (stall && bytes >= 32_768) clearInterval(timer);
         if (bytes >= 1_000_000) { clearInterval(timer); res.end(); }
       }, 15);
       res.once('close', () => {
@@ -206,8 +208,8 @@ test('cancelling a real streamed HTTP transfer closes the connection and schedul
   }
 });
 
-test('a real download timeout is reported as failure and closes its HTTP stream', async () => {
-  const { server, observations, closed } = slowTransferServer();
+test('a real stalled download times out and closes its HTTP stream', async () => {
+  const { server, observations, closed } = slowTransferServer({ stall: true });
   const calls = [];
   const base = await listen(server);
   globalThis.fetch = absoluteFetch(base, calls);
@@ -233,4 +235,19 @@ test('a real download timeout is reported as failure and closes its HTTP stream'
     globalThis.fetch = nativeFetch;
     await stop(server);
   }
+});
+
+
+test('a continuously progressing HTTP download can exceed its idle timeout and complete', async () => {
+  const { server, observations, closed } = slowTransferServer();
+  const base = await listen(server);
+  globalThis.fetch = absoluteFetch(base, []);
+  try {
+    const result = await measureDownload({ ...serialTransfers, timeoutMs: 250, maxBytes: 1_000_000, maxRequests: 1 });
+    assert.equal(result.bytes, 1_000_000);
+    assert.ok(result.durationMs > 250);
+    await assertClosed(closed);
+    assert.equal(observations.activeStreams, 0);
+    checkThroughput(result.value, result.bytes, result.durationMs);
+  } finally { globalThis.fetch = nativeFetch; await stop(server); }
 });

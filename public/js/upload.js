@@ -17,7 +17,7 @@ export function createUploadPayload(size = UPLOAD_MAX_BYTES) {
 // XHR exposes browser-reported payload progress, not server receipt. The
 // existing Fetch path remains available when XHR is absent. Neither path
 // counts a byte in the final result before the validated server ACK.
-function xhrUpload(task, signal, onProgress) {
+function xhrUpload(task, signal, onProgress, touch) {
   return new Promise((resolve, reject) => {
     throwIfAborted(signal);
     const xhr = new XMLHttpRequest();
@@ -47,9 +47,10 @@ function xhrUpload(task, signal, onProgress) {
       // its entire body in one event; no intermediate samples are invented.
       if (event.loaded <= loaded || event.loaded > task.bytes) return;
       loaded = event.loaded;
+      touch();
       try { onProgress(loaded); } catch (failure) { finish(failure, null, true); }
     };
-    const headers = () => { if (xhr.readyState === 2 && headersAt === null) headersAt = performance.now(); };
+    const headers = () => { if (xhr.readyState === 2 && headersAt === null) { headersAt = performance.now(); touch(); } };
     const load = () => {
       const endedAt = performance.now();
       try {
@@ -88,13 +89,14 @@ async function sendUpload(task, { signal, requestId, startedAt }, timeoutMs, onP
     throwIfAborted(scope.signal);
     let raw, status, headersAt, endedAt;
     if (typeof globalThis.XMLHttpRequest === 'function' && globalThis.location?.href) {
-      ({ raw, status, headersAt, endedAt } = await xhrUpload(task, scope.signal, loaded => onProgress?.(loaded)));
+      ({ raw, status, headersAt, endedAt } = await xhrUpload(task, scope.signal, loaded => onProgress?.(loaded), scope.touch));
     } else {
       response = await fetch(task.url, {
         method: 'POST', body: task.body, headers: { 'Content-Type': 'application/octet-stream' },
         signal: scope.signal, cache: 'no-store', credentials: 'same-origin', redirect: 'error',
       });
       headersAt = performance.now();
+      scope.touch();
       if (!response.ok) throw responseError(response);
       raw = await response.text();
       endedAt = performance.now();
@@ -139,7 +141,7 @@ export async function measureUpload({
   targetMs = 10_000, timeoutMs = 25_000, maxBytes = 256_000_000,
   maxRequests = 80, initialConcurrency = 2, maxConcurrency = 8,
   adaptive = true, warmup = true, onWarmup = () => {}, onSample = () => {},
-  onConcurrencyChange = () => {}, onActivity = () => {}, onMeasuredStart = () => {}, sustained = false, calibrate = false,
+  onConcurrencyChange = () => {}, onActivity = () => {}, onMeasuredStart = () => {}, sustained = false, calibrate = false, resilient = false,
 } = {}) {
   throwIfAborted(signal);
   if (!(payload instanceof Blob) || payload.size < 1) throw new TestError('Payload upload belum siap.', 'INVALID_PAYLOAD');
@@ -156,11 +158,12 @@ export async function measureUpload({
     bytes, body: payload.slice(0, bytes, 'application/octet-stream'), url: cacheBust('/api/upload'),
   });
   const warmupResult = { bytes: 0, durationMs: 0, requests: 0, excluded: true, transfers: [] };
-  const warmupBytes = Math.min(1_000_000, limit);
-  const minimumRequestBytes = Math.min(64_000, limit);
+  const warmupBytes = Math.min(resilient ? 16_000 : 1_000_000, limit);
+  const minimumRequestBytes = Math.min(resilient ? 4_000 : 64_000, limit);
   let size = Math.min(250_000, limit);
   let measuredConcurrency = initialConcurrency;
   let slowAcks = 0;
+  let measuredMaxConcurrency = maxConcurrency;
 
   // Warm-up counts towards both safety budgets, but never the measured phase.
   const skipReason = !warmup ? 'disabled' : maxRequests < 2 ? 'request-budget'
@@ -184,9 +187,20 @@ export async function measureUpload({
       size = Math.min(limit, Math.max(minimumRequestBytes, Math.round(report.bytes / report.durationMs * 3000 / 1000) * 1000));
       measuredConcurrency = Math.min(2, initialConcurrency);
     }
+    if (resilient) {
+      const rate = report.bytes / report.durationMs;
+      size = Math.min(limit, Math.max(minimumRequestBytes, Math.min(report.bytes * 8, Math.floor(rate * 2500))));
+      if (report.durationMs > 2000) {
+        measuredConcurrency = 1;
+        measuredMaxConcurrency = 1;
+      } else if (report.durationMs > 500) {
+        measuredConcurrency = Math.min(2, initialConcurrency);
+        measuredMaxConcurrency = Math.min(4, maxConcurrency);
+      }
+    }
     // A second, concurrent pilot warms the actual transfer path. Its entire
     // clock and confirmed bytes stay outside the measured phase.
-    if (sustained && calibrate && report.durationMs <= 2000 && maxConcurrency >= 2
+    if (sustained && calibrate && report.durationMs <= 2000 && measuredMaxConcurrency >= 2
       && maxRequests >= 4 && maxBytes >= warmupResult.bytes + 2 * size + minimumRequestBytes) {
       const pilot = await runTransferPool({
         signal, targetMs: timeoutMs, maxBytes: 2 * size, maxRequests: 2,
@@ -206,7 +220,7 @@ export async function measureUpload({
         size = Math.max(minimumRequestBytes, Math.floor(size / 2));
         measuredConcurrency = Math.min(2, initialConcurrency);
       } else if (adaptive && mbps(pilot.transfers.reduce((sum, item) => sum + item.bytes, 0), pilot.durationMs) >= 25) {
-        measuredConcurrency = Math.min(maxConcurrency, Math.max(initialConcurrency, 4));
+        measuredConcurrency = Math.min(measuredMaxConcurrency, Math.max(initialConcurrency, 4));
       }
     }
     onWarmup({ state: 'completed', bytes: warmupResult.bytes, durationMs: warmupResult.durationMs, requests: warmupResult.requests });
@@ -243,7 +257,7 @@ export async function measureUpload({
   const result = await runTransferPool({
     signal, targetMs, maxBytes: maxBytes - warmupResult.bytes,
     maxRequests: maxRequests - warmupResult.requests,
-    initialConcurrency: measuredConcurrency, maxConcurrency, adaptive,
+    initialConcurrency: measuredConcurrency, maxConcurrency: measuredMaxConcurrency, adaptive,
     tuningMode: sustained ? 'sustained' : 'classic',
     onActivity: state => {
       activity = state;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getEventListeners } from 'node:events';
-import { setImmediate } from 'node:timers/promises';
+import { setImmediate, setTimeout as delay } from 'node:timers/promises';
 import { measureUpload } from '../public/js/upload.js';
 
 function fixture(t) {
@@ -174,4 +174,17 @@ test('XHR rejects a redirected response and never accepts its ACK', async t => {
   calls[0].ack(100);
   await assert.rejects(pending, { code: 'INVALID_RESPONSE' });
   assert.equal(calls[1].aborted, true);
+});
+
+
+test('XHR progress renews the idle timer without changing the final ACK basis', async t => {
+  const { calls, waitFor } = fixture(t);
+  const pending = measureUpload({ ...options, maxRequests:1, initialConcurrency:1, maxConcurrency:1, timeoutMs:200 });
+  await waitFor(1);
+  for(let i=1;i<=5;i++) { await delay(70); calls[0].emitProgress(i*100, i*40000); }
+  calls[0].ack(600);
+  const result = await pending;
+  assert.equal(result.bytes,250000);
+  assert.equal(result.durationMs,600);
+  assert.equal(calls[0].aborted,false);
 });

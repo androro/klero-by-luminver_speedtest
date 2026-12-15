@@ -2,9 +2,15 @@
 
 **Internet Speed Test · Test your connection.**
 
-Developer: Lumin Vertikal Studio. Versi **1.3.7** — tipografi Geist pada seluruh antarmuka. Identitas KLERO by LuminVer dan engine throughput dipertahankan.
+Developer: Lumin Vertikal Studio. Versi **1.3.8** — pengalaman pengujian koneksi lambat, layout terpusat, animasi status, dan kontrol jaringan adaptif. Geist dan branding dipertahankan.
 
-## Tipografi Geist (1.3.7)
+## Koneksi lambat dan tampilan terpusat (1.3.8)
+
+Download memulai pemanasan 16 KB, dengan pilihan payload 4/16/64/256 KB serta 1/5/10 MB. Ukuran meningkat berdasarkan transfer aktual; probe lebih dari 2 detik menahan download pada satu request aktif. Upload memulai 16 KB dan menyesuaikan ukuran hingga 4 MB, dengan pembatasan paralel pada ACK awal yang lambat. Durasi target fase tetap lunak; request yang berjalan ditunggu hingga selesai atau gagal. Warm-up dan kuota data tetap terpisah. Timer frontend 60 detik di-reset hanya ketika ada aktivitas nyata. Ping maksimal 30 detik, loaded latency 15 detik per probe, sesi maksimal 10 menit. Server upload tetap memiliki batas 20 detik membaca body dan batas Function 30 detik; gateway juga bisa menolak transfer. Tidak dijamin semua koneksi ekstrem dapat menyelesaikan tes. AbortController dan Cancel tetap aktif. Hasil tidak diisi dengan data buatan.
+
+Gauge tetap di tengah saat GO, metrik dan grafik muncul di bawah tanpa perpindahan posisi gauge. Skala awal pengukuran mengikuti besaran terukur; angka tidak dianimasikan menjadi sampel palsu. Animasi status hanya aktif saat pengujian dan mengikuti prefers-reduced-motion. Tombol Ubah disembunyikan hanya ketika browser melaporkan koneksi fisik; estimasi dan pilihan manual tetap bisa dikoreksi.
+
+## Tipografi Geist (sejak 1.3.7)
 
 Geist Variable untuk antarmuka, wordmark dan angka utama; Geist Mono Variable untuk skala, satuan, label grafik dan angka riwayat yang sebelumnya monospace. Fontsource memasang font berlisensi SIL OFL 1.1 sebagai dua dependency build, bukan library runtime. `npm run fonts:prepare` menyalin stylesheet normal, file yang dirujuknya, dan lisensi ke `public/assets/fonts/`. Build, dev, start, dan browser QA menyiapkan aset secara otomatis. Font disajikan dari origin KLERO, tanpa CDN font eksternal atau perubahan CSP. Fallback system font tetap tersedia. Sumber: https://fontsource.org/fonts/geist/about dan https://fontsource.org/fonts/geist-mono/about. Tidak ada perubahan engine, API, konfigurasi Vercel, atau layout.
 
@@ -23,7 +29,7 @@ Sebelum GO, hanya panel speedometer dan informasi koneksi ditampilkan di konten 
 ## Tampilan sederhana dan latency saat transfer (1.3.4)
 
 - Halaman utama dan salinan hasil tidak lagi menampilkan ACK, jumlah request, byte body, atau rincian pemanasan. Detail teknis tetap tersedia melalui panel opsional dan JSON. Pemberitahuan penggunaan kuota dan pengiriman IP dipersingkat; penjelasan lengkap tersedia di About.
-- Download latency dan upload latency: median RTT HTTP ke `/api/ping` ketika fase transfer terukur berjalan, tidak termasuk pemanasan. Probe pertama dijadwalkan 150 ms setelah fase dimulai, maksimal 16 percobaan per fase, jarak 750 ms setelah tiap percobaan, timeout 3 detik. Minimal dua sampel positif selesai sebelum akhir fase. Jika sampel kurang, tampilkan —. Probe yang masih aktif dibatalkan saat fase berakhir.
+- Download latency dan upload latency: median RTT HTTP ke `/api/ping` ketika fase transfer terukur berjalan, tidak termasuk pemanasan. Probe pertama dijadwalkan 150 ms setelah fase dimulai, maksimal 16 percobaan per fase, jarak 750 ms setelah tiap percobaan, timeout 15 detik. Minimal dua sampel positif selesai sebelum akhir fase. Jika sampel kurang, tampilkan —. Probe yang masih aktif dibatalkan saat fase berakhir.
 - Probe menambah sedikit trafik dan dapat memengaruhi kondisi jaringan; bukan ping ICMP atau latency ke server aplikasi tertentu. Download dan upload latency diukur menuju endpoint ping, yang dapat berbeda dari edge CDN download. Byte probe tidak dimasukkan dalam pembilang throughput dan durasi transfer tidak ditambah dengan waktu probe setelah fase selesai. Tidak ada perubahan API, budget payload, algoritme throughput, atau konfigurasi Vercel.
 - Riwayat menyimpan sampel latency baru, tanpa mengarang nilai untuk hasil lama. Skor kualitas tetap menggunakan metrik sebelumnya.
 
@@ -261,7 +267,7 @@ Satuan **ms**. Ini adalah **rata-rata selisih absolut RTT HTTP berurutan**, buka
 
 ### Download
 
-Pemanasan memakai satu file **1 MB**. Setelah itu engine memakai file **5 MB** dan **10 MB** jika estimasi durasi dan sisa budget memungkinkan; file 1 MB tetap dipakai pada koneksi lambat atau sisa budget kecil. Pemanasan dikeluarkan dari byte dan waktu hasil, tetapi dihitung dalam batas data/request. Bila budget tidak menyisakan satu file terukur, pemanasan dilewati dengan alasan yang dicatat.
+Pemanasan memakai satu file **16 KB**. Engine memilih ukuran 4/16/64/256 KB atau 1/5/10 MB berdasarkan estimasi laju transfer aktual dan sisa budget. Pemanasan dikeluarkan dari byte dan waktu hasil, tetapi dihitung dalam batas data/request. Bila budget tidak menyisakan satu file terukur, pemanasan dilewati dengan alasan yang dicatat.
 
 Pengukuran dimulai dengan **2 request Fetch paralel**, dapat naik sampai **8**, dan menggunakan scheduler pada bagian agregasi. Byte file direservasi sebelum request dimulai sehingga request bersamaan tidak dapat melewati budget. Browser tanpa streaming yang terdeteksi saat pemanasan dibatasi paling banyak 2 request agar alokasi buffer tetap terbatas.
 
@@ -287,7 +293,7 @@ Cache dicegah dengan query unik, Fetch `no-store`, header `no-store`/`no-cache`/
 
 ### Upload
 
-Satu pool payload acak maksimal 4 MB disiapkan menggunakan `crypto.getRandomValues()` **di luar waktu transfer**. Data bukan file pengguna. Satu request pemanasan berukuran hingga 1 MB dijalankan terlebih dahulu. Jika ACK tiba dalam 2 detik, ukuran terukur dimulai pada batas server (maksimum 4 MB). Pada Standar/Performa tinggi, bila budget memungkinkan, dua request pilot berukuran tersebut berjalan paralel. Kedua pilot dituntaskan sebelum pengukuran; semua byte dan waktu pemanasan dikeluarkan dari hasil tetapi tetap masuk budget. Pilot dengan ACK lebih dari 8 s menurunkan ukuran dan titik awal concurrency. Pemanasan awal lebih dari 2 s memilih ukuran menuju ACK sekitar 3 s serta titik awal maksimal 2 request. Profil Hemat melewati pilot tambahan.
+Satu pool payload acak maksimal 4 MB disiapkan menggunakan `crypto.getRandomValues()` **di luar waktu transfer**. Data bukan file pengguna. Satu request pemanasan berukuran hingga 16 KB dijalankan terlebih dahulu. Ukuran awal terukur dipilih berdasarkan laju ACK aktual, lalu bertambah hingga 4 MB bila kondisi memungkinkan. Pada Standar/Performa tinggi, dua pilot paralel tambahan dijalankan jika probe pertama selesai dalam 2 detik dan budget memungkinkan. Semua pemanasan dikeluarkan dari hasil tetapi tetap masuk budget. Probe awal lebih dari 2 detik membatasi fase upload pada satu request aktif. Profil Hemat melewati pilot tambahan.
 
 Ukuran payload sustained dipertahankan pada ACK normal: dua ACK berturut-turut lebih dari 8 s untuk payload ukuran saat ini dapat memicu penurunan hingga setengahnya; ACK di bawah 2 s dapat menaikkan hingga dua kali ukuran sebelumnya, maksimal batas server. Sisa budget boleh menghasilkan payload lebih kecil. Jika warm-up tidak tersedia, mulai maksimal 250 KB. Pool langsung mengisi slot kosong selama target waktu dan budget mengizinkan, tanpa menunggu semua request satu batch. Ini tidak menjamin semua koneksi transport independen atau jaringan penuh.
 
@@ -329,16 +335,16 @@ Aktivitas upload langsung menunjukkan request aktif, selesai, byte dijadwalkan d
 | Komponen | Batas default |
 | --- | --- |
 | Informasi server | 6 detik/request |
-| Ping | 6 detik/request, 1 warm-up + 9 sampel |
+| Ping | 30 detik/request, 1 warm-up + 9 sampel |
 | Target download | 12 detik fase terukur; maksimal 256 MB payload setelah dekompresi atau 64 request, termasuk pemanasan |
 | Target upload | 10 detik fase terukur; maksimal 256 MB atau 80 request, termasuk pemanasan |
 | Paralel Standar | Download awal 2, maksimal 8; upload awal 4, maksimal 12 (dapat mulai 2 setelah kalibrasi lambat) |
 | Hemat | Target 6 s per arah; download 32 MB / 24 request; upload 16 MB / 32 request; upload maksimal 4 slot |
 | Performa tinggi | Target 12/10 s; 640 MB per arah; download maksimal 128 request, upload 176 request dan 16 slot |
 | Browser tanpa streaming | Download maksimal 2 request |
-| Timeout transfer frontend | 25 detik per request, termasuk membaca body/ACK |
+| Timeout transfer frontend | 60 detik tanpa aktivitas teramati (header, chunk download, progres XHR) |
 | Timeout baca upload server | 20 detik sejak handler membaca stream |
-| Batas satu sesi | 120 detik |
+| Batas satu sesi | 10 menit |
 | Vercel Function maxDuration | 30 detik |
 
 Target durasi adalah **batas lunak**: request yang sudah dimulai diselesaikan sampai berhasil atau timeout. Batas byte selalu membatasi ukuran request berikutnya. Pada koneksi cepat, batas data bisa tercapai jauh sebelum target durasi. Hasil dengan waktu transfer kurang dari **3 detik** diberi catatan karena lebih sensitif terhadap overhead. Maksimum payload logis default per tes adalah **512 MB**, atau 48 MB (Hemat) / 1.280 MB (Performa tinggi), termasuk seluruh pemanasan throughput; byte jaringan dapat berbeda karena content encoding dan overhead header/protokol. UI menjelaskan konsumsi data sebelum GO.
@@ -386,11 +392,11 @@ npx vercel
 npx vercel --prod
 ```
 
-CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.3.7 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
+CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.3.8 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
 
 ### Memperbarui deployment yang sudah ada
 
-Ganti source proyek dengan isi paket 1.3.7, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.3.7 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.3.7; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
+Ganti source proyek dengan isi paket 1.3.8, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.3.8 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.3.8; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
 
 ## Pengujian
 
@@ -433,7 +439,7 @@ Lihat **[laporan pengujian](docs/TEST-REPORT.md)** untuk hasil yang benar-benar 
 - Browser/perangkat, Wi-Fi, VPN, proxy, aktivitas lain, overhead HTTP/TLS, buffering, dan timer precision memengaruhi hasil. Tidak ada pengurangan latency dari angka throughput untuk membesarkan angka.
 - Progres upload XHR dilaporkan browser dan dapat muncul tidak merata atau sekaligus; bukan bukti byte diterima server. Fetch atau browser tanpa event progres tetap ACK-only. Tidak ada titik sintetis.
 - Untuk download terkompresi, encoded body size diketahui setelah respons selesai sehingga kecepatan diperbarui per file. Jika metadata encoded tidak tersedia, hasil berlabel throughput aplikasi setelah dekompresi tidak dapat dibandingkan langsung dengan ukuran encoded atau total byte jaringan.
-- Durasi dibatasi budget data, sehingga koneksi sangat cepat dapat menghasilkan observasi sangat singkat. Koneksi sangat lambat dapat timeout dan akan menampilkan kegagalan yang jelas.
+- Durasi dibatasi budget data, sehingga koneksi sangat cepat dapat menghasilkan observasi sangat singkat. Koneksi lambat tetap diukur selama aktivitas teramati; kegagalan masih dapat terjadi akibat tidak ada respons, batas sesi, atau batas server.
 - Riwayat hanya untuk browser/origin ini; tidak tersinkron antarperangkat. Penghapusan data browser menghapus riwayat.
 - Browser tanpa Web Locks tetap dilindungi dari sesi ganda di controller/tab yang sama; koordinasi antar-tab tidak dijamin pada browser tersebut.
 - Tanpa IP publik atau hasil lookup valid, kartu provider tetap terlihat dengan status Tidak terdeteksi; public IP tetap ditampilkan jika tersedia. Organisasi ASN adalah operator IP publik yang terlihat; VPN, WARP, proxy, dan reseller dapat menyebabkan nama berbeda dari ISP asli. IPinfo Lite tidak mendeteksi VPN atau menjamin lokasi fisik.

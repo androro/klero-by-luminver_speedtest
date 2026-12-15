@@ -13,7 +13,7 @@ const PHASE_LABELS = Object.freeze({
 });
 
 function ceiling(value) {
-  if (!Number.isFinite(value) || value <= 100) return 100;
+  if (!Number.isFinite(value) || value <= 1) return 1;
   const magnitude = 10 ** Math.floor(Math.log10(value));
   const fraction = value / magnitude;
   return (fraction <= 1 ? 1 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10) * magnitude;
@@ -64,6 +64,9 @@ export class Gauge {
     if (this.destroyed) return;
     this.phase = phase;
     this.root.dataset.phase = phase;
+    if (phase === 'download' || phase === 'upload' || phase === 'ping' || phase === 'jitter') {
+      this.hasMeasurement = false;
+    }
     this.labelElement.textContent = PHASE_LABELS[phase] || PHASE_LABELS.idle;
     const latency = phase === 'ping' || phase === 'jitter';
     this.unitElement.textContent = latency ? 'ms' : 'Mbps';
@@ -73,20 +76,22 @@ export class Gauge {
     if (this.destroyed) return;
     const measured = typeof value === 'number' && Number.isFinite(value) && value >= 0;
     const shown = measured ? new Intl.NumberFormat('id-ID', {
-      minimumFractionDigits: value >= 1000 ? 0 : 1,
-      maximumFractionDigits: value >= 1000 ? 0 : 1,
+      minimumFractionDigits: value >= 1000 ? 0 : value < 0.1 ? 3 : value < 10 ? 2 : 1,
+      maximumFractionDigits: value >= 1000 ? 0 : value < 0.1 ? 3 : value < 10 ? 2 : 1,
     }).format(value) : '—';
     this.valueElement.textContent = shown;
     this.valueElement.classList.toggle('is-long', shown.length >= 7);
     this.svg.setAttribute('aria-label', measured
       ? `${PHASE_LABELS[this.phase] || 'Kecepatan'}: ${shown} ${this.unitElement.textContent}`
       : 'Speedometer. Belum ada pengukuran.');
-    this.limit = measured ? Math.max(this.limit, ceiling(value * 1.05)) : 100;
+    this.limit = measured ? (this.hasMeasurement ? Math.max(this.limit, ceiling(value * 1.05)) : ceiling(value * 1.05)) : 100;
+    this.hasMeasurement = measured;
     this.scaleElements.forEach((element, index) => {
       const tick = this.limit * (index + 1) / 4;
       element.textContent = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(tick);
     });
     this.target = measured ? Math.min(100, value / this.limit * 100) : 0;
+    this.root.classList.toggle('has-reading', measured && value > 0);
     this.animate();
   }
 

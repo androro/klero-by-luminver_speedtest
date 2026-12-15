@@ -374,3 +374,24 @@ test('cancel during parallel calibration closes both requests without entering m
   assert.equal(activity.length, 0);
   assert.equal(getEventListeners(parent.signal, 'abort').length, 0);
 });
+
+
+test('resilient upload uses small payloads and serial requests on a slow pilot', async context => {
+  const transport = controlledUploads(context);
+  const pending = measureUpload({ payload:payload(), resilient:true, warmup:true, sustained:true, calibrate:true, initialConcurrency:4, maxConcurrency:12, maxRequests:3, targetMs:10000 });
+  await transport.waitFor(1);
+  assert.equal(transport.calls[0].options.body.size, 16000);
+  transport.calls[0].acknowledge(8000);
+  await transport.waitFor(2);
+  assert.equal(transport.calls[1].options.body.size, 5000);
+  assert.equal(transport.active.size, 1);
+  transport.calls[1].acknowledge(12000);
+  await transport.waitFor(3);
+  assert.equal(transport.active.size, 1);
+  transport.calls[2].acknowledge(16000);
+  const result = await pending;
+  assert.equal(result.concurrencyPeak, 1);
+  assert.equal(result.warmup.bytes,16000);
+  assert.equal(result.bytes,10000);
+  assert.equal(result.durationMs,8000);
+});

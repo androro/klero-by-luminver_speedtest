@@ -46,6 +46,14 @@ export function throwIfAborted(signal) {
 export function createRequestScope(parentSignal, timeoutMs = 20_000) {
   const controller = new AbortController();
   let timer;
+  let disposed = false;
+  const touch = () => {
+    if (disposed || controller.signal.aborted) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(new TestError(
+      'Tidak ada respons atau aktivitas transfer dalam batas waktu.', 'TIMEOUT'
+    )), timeoutMs);
+  };
   const abort = () => {
     clearTimeout(timer);
     controller.abort(parentSignal.reason || abortError());
@@ -53,13 +61,13 @@ export function createRequestScope(parentSignal, timeoutMs = 20_000) {
   if (parentSignal?.aborted) abort();
   else {
     parentSignal?.addEventListener('abort', abort, { once: true });
-    timer = setTimeout(() => controller.abort(new TestError(
-      'Request melewati batas waktu. Periksa koneksi lalu coba lagi.', 'TIMEOUT'
-    )), timeoutMs);
+    touch();
   }
   return {
     signal: controller.signal,
+    touch,
     dispose() {
+      disposed = true;
       clearTimeout(timer);
       parentSignal?.removeEventListener('abort', abort);
     },
