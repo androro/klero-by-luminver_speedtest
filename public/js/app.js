@@ -309,6 +309,7 @@ function renderConnectionInfo(detail) {
   $('provider-value').textContent = view.provider;
   $('provider-meta').textContent = view.providerMeta;
   $('ip-value').textContent = view.ip;
+  $('location-value').textContent = view.location;
   $('server-value').textContent = view.server;
   $('server-value').title = 'Ping dan upload menuju server ini. Download memakai file statis yang dapat dilayani dari edge CDN berbeda.';
   updateNetworkPreview();
@@ -319,7 +320,7 @@ function renderConnectionStatus(message) {
   $('connection-panel').classList.add('has-provider');
   $('provider-value').textContent = message;
   $('provider-meta').textContent = '';
-  for (const id of ['ip-value', 'server-value']) $(id).textContent = message;
+  for (const id of ['ip-value', 'server-value', 'location-value']) $(id).textContent = message;
   updateNetworkPreview();
 }
 const connectionPreview = createConnectionPreview({

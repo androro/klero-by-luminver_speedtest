@@ -22,6 +22,7 @@ const mimeTypes = Object.freeze({
   '.woff': 'font/woff',
   '.txt': 'text/plain; charset=utf-8',
   '.ico': 'image/x-icon',
+  '.mp4': 'video/mp4',
   '.bin': 'application/octet-stream',
   '.json': 'application/json; charset=utf-8',
 });
@@ -49,13 +50,27 @@ async function serveStatic(req, res, pathname) {
     const details = await stat(filename);
     if (!details.isFile()) throw new Error('Not a file.');
     setSecurityHeaders(res);
-    if (decoded.startsWith('/assets/payloads/')) setMeasurementHeaders(res);
+    if (decoded.startsWith('/assets/payloads/') || decoded.startsWith('/assets/video/')) setMeasurementHeaders(res);
     else res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Content-Type', mimeTypes[extname(filename)] || 'application/octet-stream');
-    res.setHeader('Content-Length', details.size);
-    res.statusCode = 200;
+    let range;
+    if (extname(filename) === '.mp4') {
+      res.setHeader('Accept-Ranges', 'bytes');
+      if (req.headers.range) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+        const start = match?.[1] ? Number(match[1]) : Math.max(0, details.size - Number(match?.[2]));
+        const end = match?.[1] && match[2] ? Math.min(details.size - 1, Number(match[2])) : details.size - 1;
+        if (!match || (!match[1] && !match[2]) || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start > end || start >= details.size) {
+          res.setHeader('Content-Range', `bytes */${details.size}`); res.statusCode = 416; res.end(); return;
+        }
+        range = { start, end };
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${details.size}`);
+      }
+    }
+    res.setHeader('Content-Length', range ? range.end - range.start + 1 : details.size);
+    res.statusCode = range ? 206 : 200;
     if (req.method === 'HEAD') { res.end(); return; }
-    const stream = createReadStream(filename);
+    const stream = createReadStream(filename, range);
     const cleanup = () => stream.destroy();
     res.once('close', cleanup);
     stream.once('error', () => {

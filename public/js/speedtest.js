@@ -37,6 +37,7 @@ function cleanInfo(data) {
       ip: text(data.client?.ip, 64), isp: text(data.client?.isp, 160),
       asn: typeof data.client?.asn === 'string' && /^AS[0-9]{1,10}$/.test(data.client.asn) ? data.client.asn : null,
       country: text(data.client?.country, 80),
+      location: data.client?.location?.source === 'vercel-ip' ? { city: text(data.client.location.city, 100), region: text(data.client.location.region, 3), countryCode: text(data.client.location.countryCode, 2), source: 'vercel-ip' } : null,
       lookupStatus: ['ok', 'not-configured', 'no-public-ip', 'unavailable'].includes(data.client?.lookupStatus)
         ? data.client.lookupStatus : 'unavailable',
     },

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { connectionPresentation } from '../public/js/connection-presentation.js';
 const server = { platform: 'vercel', name: 'Vercel Functions', region: 'sin1' };
 test('legacy missing token keeps provider, public IP and server visible', () => {
-  assert.deepEqual(connectionPresentation({server, client: {ip:'8.8.8.8',lookupStatus:'not-configured'}}), {hasProvider:true,provider:'Tidak terdeteksi',providerMeta:'',ip:'8.8.8.8',server:'Vercel Functions · sin1'});
+  assert.deepEqual(connectionPresentation({server, client: {ip:'8.8.8.8',lookupStatus:'not-configured'}}), {hasProvider:true,provider:'Tidak terdeteksi',providerMeta:'',location:'Tidak tersedia',ip:'8.8.8.8',server:'Vercel Functions · sin1'});
 });
 test('failed lookup keeps provider and IPv6 visible', () => {
   const result=connectionPresentation({server,client:{ip:'2606:4700:4700::1111',lookupStatus:'unavailable'}});

@@ -1,5 +1,6 @@
 import { guardRequest, publicClientIp, sendJson, UPLOAD_MAX_BYTES } from '../lib/server.js';
 
+import { ipLocation } from '../lib/ip-location.js';
 import { lookupProvider } from '../lib/provider.js';
 
 export default async function handler(req, res) {
@@ -29,7 +30,7 @@ export default async function handler(req, res) {
       region,
       platform: isVercel ? 'vercel' : 'local',
     },
-    client: { ip, ...provider },
+    client: { ip, ...provider, location: ipLocation(req.headers, ip, isVercel) },
     limits: { uploadMaxBytes: UPLOAD_MAX_BYTES },
     method: 'HTTP application-layer measurement',
   });

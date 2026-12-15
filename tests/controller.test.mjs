@@ -98,7 +98,7 @@ test('one completed controller run measures each phase in order and emits one re
   assert.equal(result.jitter, 0);
   assert.equal(result.upload, 20);
   assert.equal(result.client, undefined, 'displayed IP data must not enter persisted results');
-  assert.deepEqual(connectionInfo, [{ ip: '1.1.1.1', isp: 'Fixture Network', asn: 'AS12345', country: 'Indonesia', lookupStatus: 'ok' }]);
+  assert.deepEqual(connectionInfo, [{ ip: '1.1.1.1', isp: 'Fixture Network', asn: 'AS12345', country: 'Indonesia', location: null, lookupStatus: 'ok' }]);
   assert.deepEqual(result.provider, { name: 'Fixture Network', asn: 'AS12345' });
   assert.deepEqual(result.network, { type: 'wifi', source: 'manual' });
   assert.ok(!JSON.stringify(result).includes('1.1.1.1'));

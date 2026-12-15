@@ -97,12 +97,12 @@ test('info route in simulated Vercel uses trusted header, ignores query IP and r
   const server=createServer(info);
   server.listen(0,'127.0.0.1'); await once(server,'listening');
   t.after(async()=>{server.closeAllConnections(); await new Promise(resolve=>server.close(resolve));});
-  const res=await actualFetch(`http://127.0.0.1:${server.address().port}/api/info?ip=1.1.1.1`,{headers:{'x-vercel-forwarded-for':'8.8.8.8','x-forwarded-for':'1.1.1.1'}});
+  const res=await actualFetch(`http://127.0.0.1:${server.address().port}/api/info?ip=1.1.1.1`,{headers:{'x-vercel-forwarded-for':'8.8.8.8','x-forwarded-for':'1.1.1.1','x-vercel-ip-city':'Bekasi','x-vercel-ip-country':'ID','x-vercel-ip-country-region':'JB'}});
   assert.equal(res.status,200);
   assert.match(res.headers.get('cache-control'),/no-store/);
   const body=await res.text();
   const data=JSON.parse(body);
-  assert.deepEqual(data.client,{ip:'8.8.8.8',isp:'Fixture Network',asn:'AS12345',country:'Indonesia',countryCode:'ID',lookupStatus:'ok'});
+  assert.deepEqual(data.client,{ip:'8.8.8.8',isp:'Fixture Network',asn:'AS12345',country:'Indonesia',countryCode:'ID',lookupStatus:'ok',location:{city:'Bekasi',region:'JB',countryCode:'ID',source:'vercel-ip'}});
   assert.ok(!body.includes(token));
   assert.equal(data.server.region,'sin1');
 });

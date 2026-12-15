@@ -135,7 +135,11 @@
 #speedtest .metric-reading > .is-long { font-size: 24px; }
 #speedtest .graph-panel { min-height: 280px; }
 #speedtest .graph-container { min-height: 220px; }
-#speedtest .connection-panel.has-provider { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#speedtest .connection-panel.has-provider { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 821px) {
+  #speedtest .connection-panel .connection-item:nth-child(4) { border-left: 0; }
+  #speedtest .connection-panel .connection-item:nth-child(n+4) { border-top: 1px solid var(--border-soft); }
+}
 #speedtest .connection-panel { padding: 16px 0; }
 #speedtest .connection-item { padding: 8px 12px; border-top: 0; }
 #speedtest .connection-item + .connection-item { border-left: 1px solid var(--border-soft); }
@@ -169,3 +173,5 @@
   #speedtest .connection-panel .connection-item:nth-child(n+2) { border-top: 1px solid var(--border-soft); }
   #speedtest .profile-control select { width: 100%; }
 }
+
+@media (max-width: 420px) { .site-nav { gap: 16px; overflow-x: auto; } .site-nav .nav-link { flex-shrink: 0; } }

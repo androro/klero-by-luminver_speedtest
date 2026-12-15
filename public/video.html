@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#121416">
+    <meta name="description" content="Uji pemutaran video hingga 2160p, waktu muat dan buffering.">
+    <meta name="color-scheme" content="dark">
+    <title>KLERO by LuminVer — Tes Video</title>
+    <meta name="application-name" content="KLERO">
+    <meta name="author" content="Lumin Vertikal Studio">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="KLERO by LuminVer">
+    <meta property="og:title" content="KLERO by LuminVer — Tes Video">
+    <meta property="og:description" content="Uji pemutaran video hingga 2160p, waktu muat dan buffering.">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:url" content="https://lumin-speedtest.vercel.app/video.html">
+    <meta property="og:image" content="https://lumin-speedtest.vercel.app/assets/social-card.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="KLERO by LuminVer — Internet Speed Test. Test your connection.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="KLERO by LuminVer — Tes Video">
+    <meta name="twitter:description" content="Uji pemutaran video hingga 2160p, waktu muat dan buffering.">
+    <meta name="twitter:image" content="https://lumin-speedtest.vercel.app/assets/social-card.png">
+    <meta name="twitter:image:alt" content="KLERO by LuminVer — Internet Speed Test. Test your connection.">
+    <link rel="canonical" href="https://lumin-speedtest.vercel.app/video.html">
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+    <link rel="stylesheet" href="/css/video.css">
+    <script type="module" src="/js/video-page.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#video-test">Langsung ke konten</a>
+    <svg class="icon-definitions" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="icon-arrow-down" viewBox="0 0 24 24"><path d="M12 4v16m-6-6 6 6 6-6M5 4h14"/></symbol>
+      <symbol id="icon-arrow-up" viewBox="0 0 24 24"><path d="M12 20V4m-6 6 6-6 6 6M5 20h14"/></symbol>
+      <symbol id="icon-pulse" viewBox="0 0 24 24"><path d="M2 12h4l3-8 5 16 3-8h5"/></symbol>
+      <symbol id="icon-jitter" viewBox="0 0 24 24"><path d="M4 8v8m5-12v16m6-13v10m5-7v4"/></symbol>
+      <symbol id="icon-network" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="6" rx="1.5"/><path d="M12 9v5M4 17v-3h16v3"/><rect x="1" y="17" width="6" height="4" rx="1"/><rect x="17" y="17" width="6" height="4" rx="1"/><path d="M12 14v7"/></symbol>
+      <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+      <symbol id="icon-repeat" viewBox="0 0 24 24"><path d="M20 8a8 8 0 1 0 .4 7M20 3v5h-5"/></symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="icon-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9S4 17 4 12V6l8-3Z"/><path d="m8 12 3 3 5-6"/></symbol>
+      <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.5"/></symbol>
+      <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    </svg>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/" aria-label="KLERO by LuminVer — beranda">
+          <img class="brand-symbol" src="/assets/logo.svg" alt="" width="34" height="34">
+          <span class="brand-lockup"><span class="brand-wordmark">klero<span class="brand-period">.</span></span><span class="brand-product">by LuminVer</span></span>
+        </a>
+        <nav class="site-nav" aria-label="Navigasi utama">
+          <a class="nav-link" href="/">Speedtest</a>
+          <a class="nav-link is-active" aria-current="page" href="/video.html">Video</a>
+          <a class="nav-link" href="/results.html">Results</a>
+          <a class="nav-link" href="/about.html">About</a>
+        </nav>
+        <div class="connection-indicator"><span class="status-dot" aria-hidden="true"></span><span id="connection-status" role="status">Memeriksa koneksi</span></div>
+      </div>
+    </header>
+
+    <main class="container" id="video-test">
+      <section class="video-section" aria-labelledby="video-title">
+        <div class="page-heading"><div><p class="eyebrow">Video test</p><h1 id="video-title">Seberapa lancar video Anda?</h1><p class="page-intro">Uji pemutaran video hingga 4K</p></div></div>
+        <section class="panel video-panel" aria-label="Kontrol tes video">
+          <div class="video-intro"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="12" width="54" height="40" rx="6"/><path d="m27 22 15 10-15 10Z"/></svg><h2>Uji streaming</h2><p>Memutar klip secara bertahap dari 360p hingga 2160p</p></div>
+          <div id="video-player" hidden><video id="test-video" muted playsinline preload="none" aria-label="Klip video pengujian"></video><progress id="video-progress" max="1" value="0" aria-label="Progres klip"></progress></div>
+          <p id="video-state" role="status" aria-live="polite">Siap menguji</p>
+          <div class="video-actions"><button id="video-start" class="button button-primary" type="button">Mulai tes video</button><button id="video-cancel" class="button button-secondary" type="button" hidden>Batalkan</button></div>
+          <p class="video-note">Total klip sekitar 35 MB; penggunaan data dapat berbeda. Tes video tidak berjalan otomatis.</p>
+        </section>
+        <section id="video-results" class="panel video-panel" hidden aria-labelledby="video-results-title">
+          <h2 id="video-results-title">Hasil tes video</h2>
+          <div class="video-metrics"><div><p>Resolusi maksimal</p><strong id="video-resolution">—</strong></div><div><p>Waktu muat</p><strong id="video-load">—</strong></div><div><p>Buffering</p><strong id="video-buffer">—</strong></div></div>
+          <p id="video-sample-label" class="video-note"></p>
+          <details><summary>Rincian resolusi</summary><div class="table-scroll" tabindex="0" role="region" aria-label="Rincian tes video"><table><thead><tr><th>Resolusi</th><th>Waktu muat</th><th>Buffering</th><th>Hasil</th></tr></thead><tbody id="video-levels"></tbody></table></div></details>
+          <p class="video-note">Resolusi tertinggi yang lulus tes singkat KLERO. Hasil dapat berbeda pada layanan streaming lain. <a href="/about.html">Metode</a></p>
+        </section>
+      </section>
+    </main>
+    <footer class="site-footer container"><a class="footer-brand" href="/"><img src="/assets/logo.svg" alt="" width="22" height="22"><span class="footer-lockup"><strong>klero.</strong><span>by LuminVer</span></span></a><p>© 2026 Lumin Vertikal Studio</p><a href="/about.html">Metode &amp; transparansi <span aria-hidden="true">↗</span></a></footer>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>
