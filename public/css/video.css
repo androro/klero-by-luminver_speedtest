@@ -1,23 +1,19 @@
-.video-section { max-width: 900px; margin: 0 auto; padding-bottom: 32px; }
-.video-panel { padding: clamp(16px, 4vw, 32px); margin-bottom: 16px; min-width: 0; }
-.video-intro { text-align: center; padding: 12px 0; }
-.video-intro svg { color: var(--green); margin-bottom: 12px; }
-.video-intro h2 { font-size: 24px; font-weight: 500; margin-bottom: 8px; }
-.video-intro p, .video-note { color: var(--muted); font-size: 13px; line-height: 1.6; }
-#video-state { text-align: center; margin: 16px 0; font-weight: 500; }
-.video-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
-.video-actions button { min-height: 44px; padding: 12px 20px; border: 1px solid var(--border); border-radius: 8px; font: inherit; cursor: pointer; }
-#video-start { background: var(--text); color: var(--bg); }
-#video-cancel { background: var(--surface-raised); color: var(--text); }
-#video-start:disabled { opacity: .5; cursor: default; }
-#video-player { max-width: 640px; margin: 0 auto; }
-#test-video { display: block; width: 100%; aspect-ratio: 16/9; background: #101112; border-radius: 8px; }
-#video-progress { display: block; width: 100%; height: 8px; margin-top: 12px; accent-color: var(--green); }
-.video-note { margin-top: 16px; text-align: center; }
-.video-note a { color: var(--green); text-decoration: underline; }
-.video-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; padding: 24px 0 8px; }
-.video-metrics p { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
-.video-metrics strong { font-size: clamp(20px,3vw,28px); font-weight: 500; color: var(--green); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-#video-results details { margin-top: 16px; }
-#video-results summary { cursor: pointer; margin-bottom: 12px; }
-@media(max-width: 560px) { .video-metrics { grid-template-columns: minmax(0,1fr); gap: 16px; } }
+/* Video uses the shared instrument, metrics, connection panel and summary. */
+#video-test .video-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#video-test .video-metrics .metric-reading { font-size: clamp(24px, 3vw, 36px); }
+#video-test .video-metrics .metric-reading .is-long { font-size: clamp(18px, 2vw, 24px); }
+#video-test .video-level-panel { padding: 20px; }
+.video-level-panel .panel-header { flex-wrap: wrap; margin-bottom: 12px; }
+.video-level-panel .table-scroll { margin-top: 12px; }
+.video-profile { flex-wrap: wrap; }
+.video-profile > span:first-child { color: var(--muted); font-size: 12px; }
+.video-profile-value { color: var(--text); font-size: 13px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; }
+.video-steps { gap: 4px; font-size: 11px; }
+#video-player { position: absolute; top: 12%; inset-inline: 0; }
+#test-video { display: block; width: 100%; aspect-ratio: 16/9; object-fit: contain; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
+.video-playing-level { display: block; text-align: center; color: var(--muted); font: 12px var(--mono); margin-top: 10px; }
+#video-test .test-layout[data-test-state="running"] .speed-gauge { visibility: hidden; }
+#video-test .test-layout[data-test-state="completed"] .gauge-readout { top: 30%; }
+#video-test #video-gauge-value.is-long { font-size: clamp(26px, 5vw, 40px); }
+@media(max-width: 820px) { #video-test .video-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } #video-test .video-metrics .metric-card:first-child { grid-column: 1/-1; } }
+@media(max-width: 420px) { #video-test .video-level-panel { padding: 12px; } }

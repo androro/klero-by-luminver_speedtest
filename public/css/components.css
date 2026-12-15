@@ -34,10 +34,10 @@
 .test-status { font-size: 14px; color: var(--muted); font-weight: 500; letter-spacing: 0; }
 .test-detail { margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.65; }
 .test-progress { margin-top: 12px; }
-#progress-bar { display: block; width: 100%; height: 4px; appearance: none; -webkit-appearance: none; overflow: hidden; background: var(--border); border: 0; border-radius: 4px; accent-color: var(--green-dark); }
-#progress-bar::-webkit-progress-bar { background: var(--border); }
-#progress-bar::-webkit-progress-value { background: var(--green-dark); }
-#progress-bar::-moz-progress-bar { background: var(--green-dark); }
+:is(#progress-bar, #video-progress) { display: block; width: 100%; height: 4px; appearance: none; -webkit-appearance: none; overflow: hidden; background: var(--border); border: 0; border-radius: 4px; accent-color: var(--green-dark); }
+:is(#progress-bar, #video-progress)::-webkit-progress-bar { background: var(--border); }
+:is(#progress-bar, #video-progress)::-webkit-progress-value { background: var(--green-dark); }
+:is(#progress-bar, #video-progress)::-moz-progress-bar { background: var(--green-dark); }
 .phase-steps { display: flex; justify-content: space-between; color: var(--quiet); font-family: var(--mono); font-size: 12px; margin-top: 8px; }
 .phase-steps .is-active { color: var(--green); }
 .phase-steps .is-complete { color: var(--muted); }

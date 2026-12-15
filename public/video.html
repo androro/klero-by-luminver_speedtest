@@ -46,7 +46,12 @@
       <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
       <symbol id="icon-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9S4 17 4 12V6l8-3Z"/><path d="m8 12 3 3 5-6"/></symbol>
       <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.5"/></symbol>
+      <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
       <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="icon-browsing" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="17" rx="3"/><path d="M2 8h20M6 5.5h.1M9 5.5h.1M11 11l7 3-3 1-1 3-3-7Z"/></symbol>
+      <symbol id="icon-gaming" viewBox="0 0 24 24"><path d="M8 6h8c3 0 4 2 5 6l1 4c.5 3-2 4-4 2l-3-3H9l-3 3c-2 2-4.5 1-4-2l1-4c1-4 2-6 5-6Z M6 11h5M8.5 8.5v5M16 10h.1M19 13h.1"/></symbol>
+      <symbol id="icon-streaming" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="16" rx="2"/><path d="m10 7 5 4-5 4ZM7 22h10"/></symbol>
+      <symbol id="icon-video-call" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><circle cx="10" cy="10" r="3"/><path d="M4 19v-2c0-3 12-3 12 0v2M17 7h3v4h-3z"/></symbol>
     </svg>
 
     <header class="site-header">
@@ -65,26 +70,56 @@
       </div>
     </header>
 
-    <main class="container" id="video-test">
-      <section class="video-section" aria-labelledby="video-title">
-        <div class="page-heading"><div><p class="eyebrow">Video test</p><h1 id="video-title">Seberapa lancar video Anda?</h1><p class="page-intro">Uji pemutaran video hingga 4K</p></div></div>
-        <section class="panel video-panel" aria-label="Kontrol tes video">
-          <div class="video-intro"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="12" width="54" height="40" rx="6"/><path d="m27 22 15 10-15 10Z"/></svg><h2>Uji streaming</h2><p>Memutar klip secara bertahap dari 360p hingga 2160p</p></div>
-          <div id="video-player" hidden><video id="test-video" muted playsinline preload="none" aria-label="Klip video pengujian"></video><progress id="video-progress" max="1" value="0" aria-label="Progres klip"></progress></div>
-          <p id="video-state" role="status" aria-live="polite">Siap menguji</p>
-          <div class="video-actions"><button id="video-start" class="button button-primary" type="button">Mulai tes video</button><button id="video-cancel" class="button button-secondary" type="button" hidden>Batalkan</button></div>
-          <p class="video-note">Total klip sekitar 35 MB; penggunaan data dapat berbeda. Tes video tidak berjalan otomatis. Lokasi perkiraan dan hasil pemutaran disimpan di browser; IP dapat digunakan untuk deteksi provider. <a href="/about.html#privacy">Privasi</a>.</p>
+    <main class="container">
+      <section id="video-test" class="speedtest-section" aria-labelledby="video-title">
+        <h1 id="video-title" class="sr-only">Tes video hingga 4K</h1>
+        <noscript><p class="notice notice-error">Aktifkan JavaScript untuk melakukan tes video.</p></noscript>
+        <div class="test-layout is-compact" data-test-state="idle" aria-busy="false">
+          <section class="panel gauge-panel" aria-label="Kontrol tes video">
+            <div class="panel-header gauge-panel-header">
+              <div class="panel-title"><svg class="icon" aria-hidden="true"><use href="#icon-streaming"/></svg><h2>Pengujian video</h2></div>
+              <span id="video-phase" class="phase-badge">Siap</span>
+            </div>
+            <div class="gauge-wrap video-gauge">
+              <svg class="speed-gauge" id="video-gauge-track" viewBox="0 0 340 340" aria-hidden="true">
+                <path class="gauge-track" d="M 76.66 263.34 A 132 132 0 1 1 263.34 263.34" pathLength="100"/>
+                <g class="gauge-scale"><text x="57" y="283" text-anchor="middle">360p</text><text x="283" y="283" text-anchor="middle">2160p</text></g>
+              </svg>
+              <div id="video-player" hidden><video id="test-video" muted playsinline preload="none" aria-label="Klip video pengujian"></video><span id="video-playing-level" class="video-playing-level"></span></div>
+              <div id="video-readout" class="gauge-readout" hidden><span class="gauge-measure-label">Resolusi maksimal</span><span id="video-gauge-value" class="gauge-value">—</span><span id="video-gauge-unit" class="gauge-unit"></span></div>
+              <div class="gauge-actions">
+                <button id="video-start" class="go-button" type="button" aria-label="Mulai tes video">GO</button>
+                <button id="video-cancel" class="cancel-button" type="button" hidden><span class="cancel-square" aria-hidden="true"></span>Batalkan</button>
+              </div>
+            </div>
+            <div class="test-state"><p id="video-state" class="test-status" role="status" aria-live="polite">Siap menguji video</p><p id="video-detail" class="test-detail">Tekan GO untuk memulai</p></div>
+            <div class="test-progress"><progress id="video-progress" max="1" value="0" aria-label="Progres pemutaran klip"></progress><div class="phase-steps video-steps" aria-hidden="true"><span data-video-step="360">360p</span><span data-video-step="720">720p</span><span data-video-step="1080">1080p</span><span data-video-step="1440">1440p</span><span data-video-step="2160">2160p</span></div></div>
+            <div class="profile-control video-profile"><span>Kualitas pengujian</span><span class="video-profile-value">Hingga 2160p · 4K Ultra HD</span></div>
+            <p class="gauge-footnote"><svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg><span>Total klip sekitar <strong>35 MB</strong>. IP digunakan untuk deteksi provider dan lokasi perkiraan. <a href="/about.html#privacy">Privasi</a></span></p>
+          </section>
+          <div id="video-results" class="telemetry-stack" hidden aria-label="Hasil tes video">
+            <section class="metrics-grid video-metrics" aria-label="Metrik video">
+              <article class="metric-card"><div class="metric-heading"><span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#icon-streaming"/></svg></span><h2>Resolusi maksimal</h2></div><p class="metric-reading"><span id="video-resolution">—</span></p></article>
+              <article class="metric-card"><div class="metric-heading"><span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg></span><h2>Waktu muat</h2></div><p class="metric-reading"><span id="video-load">—</span></p></article>
+              <article class="metric-card"><div class="metric-heading"><span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#icon-pulse"/></svg></span><h2>Buffering</h2></div><p class="metric-reading"><span id="video-buffer">—</span></p><p id="video-buffer-duration" class="metric-detail"></p></article>
+            </section>
+            <section class="panel video-level-panel"><div class="panel-header"><h2>Rincian resolusi</h2><span id="video-sample-label" class="test-detail"></span></div><div class="table-scroll" tabindex="0" role="region" aria-label="Rincian tes video"><table><thead><tr><th scope="col">Resolusi</th><th scope="col">Waktu muat</th><th scope="col">Buffering</th><th scope="col">Hasil</th></tr></thead><tbody id="video-levels"></tbody></table></div></section>
+          </div>
+        </div>
+        <section id="connection-panel" class="panel connection-panel has-provider" aria-label="Informasi koneksi dan server" aria-live="polite">
+          <div id="provider-item" class="connection-item"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-network"/></svg></span><div><h2>Penyedia internet</h2><p id="provider-value">Belum diperiksa</p><p id="provider-meta" class="provider-meta"></p></div></div>
+          <div class="connection-item connection-ip"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-globe"/></svg></span><div><h2>Public IP</h2><p id="ip-value">Belum diperiksa</p></div></div>
+          <div class="connection-item"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-pulse"/></svg></span><div><h2>Server pengujian</h2><p id="server-value">Menunggu pemeriksaan</p></div></div>
+          <div class="connection-item"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-globe"/></svg></span><div><h2>Lokasi perkiraan</h2><p id="location-value">Belum diperiksa</p><p class="provider-meta">Berdasarkan IP</p></div></div>
+          <div class="connection-item connection-kind"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-network"/></svg></span><div><h2 id="network-title">Jenis koneksi</h2><p id="network-value" aria-live="polite">Memeriksa…</p><p id="network-hint" class="provider-meta">Memeriksa koneksi</p><button type="button" id="network-edit" class="network-edit" aria-expanded="false" aria-controls="network-select">Ubah</button><select id="network-select" aria-labelledby="network-title" aria-describedby="network-hint" hidden><option value="auto">Otomatis</option><option value="wifi">Wi-Fi</option><option value="ethernet">LAN (Ethernet)</option><option value="cellular">Seluler</option></select></div></div>
+          <div class="connection-item connection-time"><span class="connection-item-icon"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg></span><div><h2>Waktu pengujian</h2><p id="test-time">Belum ada pengujian</p></div></div>
         </section>
-        <section id="video-results" class="panel video-panel" hidden aria-labelledby="video-results-title">
-          <h2 id="video-results-title">Hasil tes video</h2>
-          <div class="video-metrics"><div><p>Resolusi maksimal</p><strong id="video-resolution">—</strong></div><div><p>Waktu muat</p><strong id="video-load">—</strong></div><div><p>Buffering</p><strong id="video-buffer">—</strong></div></div>
-          <p id="video-sample-label" class="video-note"></p>
-          <p class="video-note">Lokasi perkiraan: <strong id="video-location">—</strong> · Berdasarkan IP</p>
-          <div class="video-actions"><button id="video-copy" class="button button-secondary" type="button" disabled>Salin hasil</button><a class="button button-quiet" href="/results.html#video-history">Lihat riwayat</a></div>
-          <p id="video-save-status" class="video-note" role="status"></p>
-          <details><summary>Rincian resolusi</summary><div class="table-scroll" tabindex="0" role="region" aria-label="Rincian tes video"><table><thead><tr><th>Resolusi</th><th>Waktu muat</th><th>Buffering</th><th>Hasil</th></tr></thead><tbody id="video-levels"></tbody></table></div></details>
-          <p class="video-note">Resolusi tertinggi yang lulus tes singkat KLERO. Hasil dapat berbeda pada layanan streaming lain. <a href="/about.html">Metode</a></p>
+
+        <section id="video-summary" class="result-summary" aria-labelledby="video-summary-title" hidden>
+          <div class="summary-copy"><span class="summary-check"><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg></span><div><h2 id="video-summary-title">Tes video selesai</h2><p id="video-save-status" role="status"></p><p>Lokasi perkiraan: <span id="video-location">—</span></p></div></div>
+          <div class="summary-actions"><button id="video-copy" class="button button-secondary" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-copy"/></svg>Copy result</button><a class="button button-secondary" href="/results.html#video-history">Lihat riwayat</a><button id="video-again" class="button button-primary" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-repeat"/></svg>Test again</button></div>
         </section>
+        <p id="video-method" class="measurement-note" hidden>Resolusi tertinggi yang lulus tes singkat KLERO. Hasil dapat berbeda pada layanan streaming lain. <a href="/about.html">Lihat metode pengukuran</a></p>
       </section>
     </main>
     <footer class="site-footer container"><a class="footer-brand" href="/"><img src="/assets/logo.svg" alt="" width="22" height="22"><span class="footer-lockup"><strong>klero.</strong><span>by LuminVer</span></span></a><p>© 2026 Lumin Vertikal Studio</p><a href="/about.html">Metode &amp; transparansi <span aria-hidden="true">↗</span></a></footer>

@@ -115,63 +115,63 @@
 }
 
 /* Centered instrument: stable geometry before, during and after the test. */
-#speedtest { max-width: 960px; margin-inline: auto; }
-#speedtest .test-layout, #speedtest .test-layout.is-compact {
+:is(#speedtest, #video-test) { max-width: 960px; margin-inline: auto; }
+:is(#speedtest, #video-test) .test-layout, :is(#speedtest, #video-test) .test-layout.is-compact {
   display: grid; grid-template-columns: minmax(0, 1fr); max-width: none; gap: 16px;
 }
-#speedtest .gauge-panel { width: 100%; padding: 24px clamp(16px, 4vw, 40px); }
-#speedtest .gauge-wrap { width: min(100%, 336px); margin: 0 auto; }
-#speedtest .gauge-readout { top: 30%; }
-#speedtest .gauge-value { font-size: clamp(44px, 8vw, 68px); line-height: 1.15; }
-#speedtest .gauge-value.is-long { font-size: clamp(30px, 6vw, 48px); }
-#speedtest .gauge-actions { bottom: 12px; }
-#speedtest .test-state { min-height: 44px; margin-top: 4px; }
-#speedtest .test-progress { max-width: 480px; width: 100%; margin: 12px auto 0; }
-#speedtest .profile-control { justify-content: center; margin: 16px 0 0; }
-#speedtest .gauge-footnote { padding-top: 12px; font-size: 12px; text-align: center; }
-#speedtest .metrics-grid { gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-#speedtest .metric-card { padding: 16px; }
-#speedtest .metric-reading { font-size: clamp(26px, 3vw, 36px); }
-#speedtest .metric-reading > .is-long { font-size: 24px; }
-#speedtest .graph-panel { min-height: 280px; }
-#speedtest .graph-container { min-height: 220px; }
-#speedtest .connection-panel.has-provider { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:is(#speedtest, #video-test) .gauge-panel { width: 100%; padding: 24px clamp(16px, 4vw, 40px); }
+:is(#speedtest, #video-test) .gauge-wrap { width: min(100%, 336px); margin: 0 auto; }
+:is(#speedtest, #video-test) .gauge-readout { top: 30%; }
+:is(#speedtest, #video-test) .gauge-value { font-size: clamp(44px, 8vw, 68px); line-height: 1.15; }
+:is(#speedtest, #video-test) .gauge-value.is-long { font-size: clamp(30px, 6vw, 48px); }
+:is(#speedtest, #video-test) .gauge-actions { bottom: 12px; }
+:is(#speedtest, #video-test) .test-state { min-height: 44px; margin-top: 4px; }
+:is(#speedtest, #video-test) .test-progress { max-width: 480px; width: 100%; margin: 12px auto 0; }
+:is(#speedtest, #video-test) .profile-control { justify-content: center; margin: 16px 0 0; }
+:is(#speedtest, #video-test) .gauge-footnote { padding-top: 12px; font-size: 12px; text-align: center; }
+:is(#speedtest, #video-test) .metrics-grid { gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+:is(#speedtest, #video-test) .metric-card { padding: 16px; }
+:is(#speedtest, #video-test) .metric-reading { font-size: clamp(26px, 3vw, 36px); }
+:is(#speedtest, #video-test) .metric-reading > .is-long { font-size: 24px; }
+:is(#speedtest, #video-test) .graph-panel { min-height: 280px; }
+:is(#speedtest, #video-test) .graph-container { min-height: 220px; }
+:is(#speedtest, #video-test) .connection-panel.has-provider { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (min-width: 821px) {
-  #speedtest .connection-panel .connection-item:nth-child(4) { border-left: 0; }
-  #speedtest .connection-panel .connection-item:nth-child(n+4) { border-top: 1px solid var(--border-soft); }
+  :is(#speedtest, #video-test) .connection-panel .connection-item:nth-child(4) { border-left: 0; }
+  :is(#speedtest, #video-test) .connection-panel .connection-item:nth-child(n+4) { border-top: 1px solid var(--border-soft); }
 }
-#speedtest .connection-panel { padding: 16px 0; }
-#speedtest .connection-item { padding: 8px 12px; border-top: 0; }
-#speedtest .connection-item + .connection-item { border-left: 1px solid var(--border-soft); }
-#speedtest .connection-kind .network-edit { min-height: 32px; padding: 4px 10px; }
-#speedtest .gauge-arc { opacity: 0; }
-#speedtest .gauge-wrap.has-reading .gauge-arc { opacity: 1; }
-#speedtest .test-layout[data-test-state="idle"] .gauge-readout,
-#speedtest .test-layout[data-test-state="cancelled"] .gauge-readout,
-#speedtest .test-layout[data-test-state="error"] .gauge-readout { visibility: hidden; }
-#speedtest .test-layout:is([data-test-state="idle"], [data-test-state="cancelled"], [data-test-state="error"]) .gauge-actions { bottom: 50%; transform: translateY(50%); }
-#speedtest .test-layout:is([data-test-state="idle"], [data-test-state="cancelled"], [data-test-state="error"]) .go-button { width: 124px; height: 124px; min-width: 0; padding: 0; border: 2px solid var(--green); border-radius: 50%; background: transparent; color: var(--text); font-size: 30px; font-weight: 500; }
-#speedtest .test-layout:is([data-test-state="idle"], [data-test-state="cancelled"], [data-test-state="error"]) .go-button:hover { background: var(--surface-raised); }
-#speedtest .test-layout.is-compact .test-progress { visibility: hidden; }
-#speedtest .test-layout[aria-busy="true"] .phase-badge::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--green); animation: klero-activity 1.4s ease-in-out infinite; }
-#speedtest .telemetry-stack:not([hidden]), #speedtest #connection-quality:not([hidden]), #speedtest #result-summary:not([hidden]) { animation: klero-reveal 220ms var(--ease) both; }
+:is(#speedtest, #video-test) .connection-panel { padding: 16px 0; }
+:is(#speedtest, #video-test) .connection-item { padding: 8px 12px; border-top: 0; }
+:is(#speedtest, #video-test) .connection-item + .connection-item { border-left: 1px solid var(--border-soft); }
+:is(#speedtest, #video-test) .connection-kind .network-edit { min-height: 32px; padding: 4px 10px; }
+:is(#speedtest, #video-test) .gauge-arc { opacity: 0; }
+:is(#speedtest, #video-test) .gauge-wrap.has-reading .gauge-arc { opacity: 1; }
+:is(#speedtest, #video-test) .test-layout[data-test-state="idle"] .gauge-readout,
+:is(#speedtest, #video-test) .test-layout[data-test-state="cancelled"] .gauge-readout,
+:is(#speedtest, #video-test) .test-layout[data-test-state="error"] .gauge-readout { visibility: hidden; }
+:is(#speedtest, #video-test) .test-layout:is([data-test-state="idle"], [data-test-state="cancelled"], [data-test-state="error"]) .gauge-actions { bottom: 50%; transform: translateY(50%); }
+:is(#speedtest, #video-test) .test-layout:is([data-test-state="idle"], [data-test-state="cancelled"], [data-test-state="error"]) .go-button { width: 124px; height: 124px; min-width: 0; padding: 0; border: 2px solid var(--green); border-radius: 50%; background: transparent; color: var(--text); font-size: 30px; font-weight: 500; }
+:is(#speedtest, #video-test) .test-layout:is([data-test-state="idle"], [data-test-state="cancelled"], [data-test-state="error"]) .go-button:hover { background: var(--surface-raised); }
+:is(#speedtest, #video-test) .test-layout.is-compact .test-progress { visibility: hidden; }
+:is(#speedtest, #video-test) .test-layout[aria-busy="true"] .phase-badge::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--green); animation: klero-activity 1.4s ease-in-out infinite; }
+:is(#speedtest, #video-test) .telemetry-stack:not([hidden]), #video-summary:not([hidden]), :is(#speedtest, #video-test) #connection-quality:not([hidden]), :is(#speedtest, #video-test) #result-summary:not([hidden]) { animation: klero-reveal 220ms var(--ease) both; }
 @keyframes klero-activity { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 @keyframes klero-reveal { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 820px) {
-  #speedtest .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #speedtest .connection-panel, #speedtest .connection-panel.has-provider { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
-  #speedtest .connection-panel .connection-item { padding: 16px; border-left: 0; }
-  #speedtest .connection-panel .connection-item:nth-child(even) { border-left: 1px solid var(--border-soft); }
-  #speedtest .connection-panel .connection-item:nth-child(n+3) { border-top: 1px solid var(--border-soft); }
+  :is(#speedtest, #video-test) .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(#speedtest, #video-test) .connection-panel, :is(#speedtest, #video-test) .connection-panel.has-provider { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
+  :is(#speedtest, #video-test) .connection-panel .connection-item { padding: 16px; border-left: 0; }
+  :is(#speedtest, #video-test) .connection-panel .connection-item:nth-child(even) { border-left: 1px solid var(--border-soft); }
+  :is(#speedtest, #video-test) .connection-panel .connection-item:nth-child(n+3) { border-top: 1px solid var(--border-soft); }
 }
 @media (max-width: 420px) {
-  #speedtest .gauge-panel { padding: 16px; }
-  #speedtest .gauge-wrap { width: min(100%, 300px); }
-  #speedtest .metric-card { padding: 12px; }
-  #speedtest .connection-panel, #speedtest .connection-panel.has-provider { grid-template-columns: minmax(0, 1fr); }
-  #speedtest .connection-panel .connection-item:nth-child(n) { border-left: 0; }
-  #speedtest .connection-panel .connection-item:nth-child(n+2) { border-top: 1px solid var(--border-soft); }
-  #speedtest .profile-control select { width: 100%; }
+  :is(#speedtest, #video-test) .gauge-panel { padding: 16px; }
+  :is(#speedtest, #video-test) .gauge-wrap { width: min(100%, 300px); }
+  :is(#speedtest, #video-test) .metric-card { padding: 12px; }
+  :is(#speedtest, #video-test) .connection-panel, :is(#speedtest, #video-test) .connection-panel.has-provider { grid-template-columns: minmax(0, 1fr); }
+  :is(#speedtest, #video-test) .connection-panel .connection-item:nth-child(n) { border-left: 0; }
+  :is(#speedtest, #video-test) .connection-panel .connection-item:nth-child(n+2) { border-top: 1px solid var(--border-soft); }
+  :is(#speedtest, #video-test) .profile-control select { width: 100%; }
 }
 
 @media (max-width: 420px) { .site-nav { gap: 16px; overflow-x: auto; } .site-nav .nav-link { flex-shrink: 0; } }
