@@ -2,7 +2,11 @@
 
 **Internet Speed Test · Test your connection.**
 
-Developer: Lumin Vertikal Studio. Versi **1.4.0** — lokasi perkiraan berbasis IP dan tes video hingga 2160p. Engine speedtest, Geist dan branding dipertahankan.
+Developer: Lumin Vertikal Studio. Versi **1.4.1** — perbaikan awal tes video; lokasi perkiraan berbasis IP dan tes video hingga 2160p dipertahankan. Engine speedtest, Geist dan branding dipertahankan.
+
+## Perbaikan tes video (1.4.1)
+
+Web Locks tidak lagi menggabungkan `ifAvailable` dan `signal` (kombinasi yang ditolak browser). Pemeriksaan pembatalan dilakukan sebelum dan saat callback lock, sedangkan AbortSignal tetap diteruskan ke pemutaran. Tes lain yang sedang berjalan tetap mencegah tes video dimulai. Pesan kesalahan membedakan masalah jaringan, codec/file, izin autoplay, timeout, dan pembatasan browser. Metode penilaian resolusi, waktu muat, buffering, aset video, speedtest dan API tidak berubah.
 
 ## Lokasi perkiraan dan tes video (1.4.0)
 
@@ -401,11 +405,11 @@ npx vercel
 npx vercel --prod
 ```
 
-CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.4.0 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
+CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.4.1 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
 
 ### Memperbarui deployment yang sudah ada
 
-Ganti source proyek dengan isi paket 1.4.0, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.4.0 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.4.0; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
+Ganti source proyek dengan isi paket 1.4.1, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.4.1 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.4.1; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
 
 ## Pengujian
 

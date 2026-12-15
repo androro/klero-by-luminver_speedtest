@@ -1,3 +1,5 @@
+import { cacheBust } from './utils.js';
+
 export const LEVELS = Object.freeze([360, 720, 1080, 1440, 2160]);
 export const STARTUP_LIMIT_MS = 5000;
 export const BUFFER_LIMIT_MS = 500;
@@ -8,6 +10,44 @@ export function summarizeVideo(results) {
   const best = results.filter(qualifies).at(-1) || null;
   const sample = best || results.at(-1) || null;
   return { resolution: best?.resolution ?? null, sample, results };
+}
+
+// Non-queuing acquisition: Web Locks forbids combining ifAvailable and signal.
+// Check cancellation inside the callback, and pass the signal to playback instead.
+export async function withVideoLock(locks, signal, run, onBusy = () => {}) {
+  const check = () => {
+    if (signal?.aborted) throw new DOMException('Dibatalkan', 'AbortError');
+  };
+  check();
+  if (!locks?.request) return run();
+  return locks.request('lumin-speedtest:measurement', { ifAvailable: true }, async lock => {
+    check();
+    if (!lock) return onBusy();
+    return run();
+  });
+}
+
+export function playbackFailure(error) {
+  if (error?.name === 'NotAllowedError') return 'playback-blocked';
+  if (error?.name === 'NotSupportedError') return 'unsupported-media';
+  return 'playback-error';
+}
+
+export function mediaFailure(code) {
+  return ({1: 'media-aborted', 2: 'network-error', 3: 'decode-error', 4: 'unsupported-media'})[code] || 'media-error';
+}
+
+export function videoFailureMessage(reason) {
+  return ({
+    'timeout': 'Video terlalu lama dimuat atau diputar',
+    'network-error': 'File video tidak berhasil dimuat. Periksa koneksi',
+    'unsupported-media': 'Format video tidak didukung atau file tidak tersedia',
+    'decode-error': 'Perangkat tidak dapat membaca video ini',
+    'playback-blocked': 'Browser memblokir pemutaran. Tekan Mulai tes video lagi',
+    'media-aborted': 'Pemutaran video terhenti',
+    'media-error': 'File video tidak dapat diputar',
+    'playback-error': 'Pemutaran gagal. Coba lagi',
+  })[reason] || 'Resolusi belum memenuhi kriteria kelancaran';
 }
 
 // A real playback trial; use media events, not estimated Mbps. The caller owns
@@ -49,13 +89,14 @@ export function playTrial(video, resolution, { signal, onProgress = () => {}, ti
     listen('waiting', () => { if (startupMs !== null && !video.ended && waitingAt === null) waitingAt = now(); onProgress(snapshot()); });
     listen('timeupdate', () => onProgress(snapshot()));
     listen('ended', () => finish(true, 'completed'));
-    listen('error', () => finish(false, 'media-error'));
+    listen('error', () => finish(false, mediaFailure(video.error?.code)));
     signal?.addEventListener('abort', abort, { once: true });
     timer = setTimeout(() => finish(false, 'timeout'), timeoutMs);
     video.muted = true; video.playsInline = true; video.preload = 'none';
-    video.src = `/assets/video/${resolution}.mp4?t=${crypto.randomUUID()}`;
-    try { Promise.resolve(video.play()).catch(() => finish(false, 'playback-blocked')); }
-    catch { finish(false, 'playback-blocked'); }
+    try {
+      video.src = cacheBust(`/assets/video/${resolution}.mp4`);
+      Promise.resolve(video.play()).catch(error => finish(false, playbackFailure(error)));
+    } catch (error) { finish(false, playbackFailure(error)); }
   });
 }
 

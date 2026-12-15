@@ -1,5 +1,5 @@
 import './static-page.js';
-import { runVideoTest, qualifies } from './video-test.js';
+import { runVideoTest, qualifies, withVideoLock, videoFailureMessage } from './video-test.js';
 const $ = id => document.getElementById(id);
 const video = $('test-video');
 let active = null;
@@ -28,18 +28,24 @@ $('video-start').addEventListener('click', async () => {
     const list = $('video-levels'); list.replaceChildren();
     for (const sample of result.results) {
       const row = document.createElement('tr');
-      const status = qualifies(sample) ? 'Lulus' : sample.reason === 'timeout' ? 'Waktu habis' : sample.reason === 'media-error' || sample.reason === 'playback-blocked' ? 'Gagal diputar' : 'Belum lancar';
+      const status = qualifies(sample) ? 'Lulus' : videoFailureMessage(sample.reason);
       for (const value of [`${sample.resolution}p`, seconds(sample.startupMs), sample.startupMs === null ? '—' : `${sample.bufferCount} kali · ${seconds(sample.bufferMs)}`, status]) { const cell = document.createElement('td'); cell.textContent = value; row.append(cell); }
       list.append(row);
     }
     $('video-results').hidden = false;
-    $('video-state').textContent = result.resolution ? 'Tes video selesai' : 'Belum ada resolusi yang memenuhi kriteria';
+    $('video-state').textContent = result.resolution ? 'Tes video selesai' : videoFailureMessage(result.sample?.reason);
   };
   try {
-    if (navigator.locks?.request) await navigator.locks.request('lumin-speedtest:measurement', { ifAvailable: true, signal: controller.signal }, async lock => {
-      if (!lock) { $('video-state').textContent = 'Ada pengujian lain yang sedang berjalan'; return; }
-      await execute();
-    }); else await execute();
-  } catch (error) { $('video-state').textContent = controller.signal.aborted ? 'Tes dibatalkan' : 'Tes video tidak dapat diselesaikan'; }
+    await withVideoLock(navigator.locks, controller.signal, execute, () => {
+      $('video-state').textContent = 'Ada pengujian lain yang sedang berjalan';
+    });
+  } catch (error) {
+    $('video-state').textContent = controller.signal.aborted || error?.name === 'AbortError'
+      ? 'Tes dibatalkan'
+      : error?.name === 'SecurityError'
+        ? 'Browser membatasi akses tes. Buka KLERO langsung di tab browser'
+        : 'Tes video gagal dimulai. Muat ulang halaman dan coba lagi';
+    if (!controller.signal.aborted) console.warn('KLERO video test:', error?.name || 'Error');
+  }
   finally { active = null; $('video-start').disabled = false; $('video-cancel').hidden = true; $('video-player').hidden = true; }
 });

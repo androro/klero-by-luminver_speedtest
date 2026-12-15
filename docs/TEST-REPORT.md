@@ -1,9 +1,7 @@
-# KLERO v1.4.0 — IP location and video test
+# KLERO v1.4.1 - Video startup hotfix
 
-- Baseline: ZIP v1.3.8. Existing download/upload/ping/jitter calculation and server selection unchanged. Connection info extended with optional location metadata.
-- `node scripts/build.mjs`: passed (core build). `npm test`: 197 tests passed, zero failed, including 7 additional tests. Two previous assertions updated for additive location metadata; simulated Vercel route test now checks city/region/country. Original measurement logic tests retained.
-- HTTP localhost: video page 200, five MP4 partial requests 206 with valid content type, cache prevention and range length; invalid range 416.
-- ffprobe: H.264, 8 seconds per clip, dimensions 640x360, 1280x720, 1920x1080, 2560x1440, 3840x2160. Actual average bitrates 0.736, 2.625, 5.238, 9.427, 16.737 Mbps. Total 34,771,636 bytes. Synthetic original test pattern, no third-party media.
-- Playback startup, waiting/playing event accounting, cancellation, ascending resolution decisions tested with controlled event fixtures. No live-browser video result claimed.
-- Chromium/Playwright attempted, `net::ERR_BLOCKED_BY_ADMINISTRATOR` for localhost. Visual layout, actual decoding/playback, and production geolocation remain unverified. Geist dependency installation and full npm prebuild not verified in this environment; core build and fixture font tests pass as before. Node 22.16.0 locally, target Vercel Node 24.x.
-- User did not request video history; results remain on video page only. No GPS and no new lookup vendor or token. Location not persisted. No production deployment performed.
+Baseline: v1.4.0 ZIP. The video page combined ifAvailable:true and signal in navigator.locks.request. The Web Locks specification rejects that combination with NotSupportedError before the callback runs (https://www.w3.org/TR/web-locks/). This matches the generic startup error reported by the user; no production browser trace is available.
+
+Changes: valid non-queuing lock request, abort checks before acquisition and inside callback, same lock name and playback cancellation retained. Distinct playback/network/decode/unsupported format/timeout messages. Reuse cacheBust helper. No changes to video assets, quality thresholds, speedtest engine, API, or Vercel config.
+
+Validation: node scripts/build.mjs passed. npm test: 204 passed, zero failed, including seven new tests for lock acquisition, contention, cancellation, fallback and media errors. Existing tests verify HTTP video assets and range requests. Browser QA attempted with Chromium and Playwright; localhost navigation rejected with net::ERR_BLOCKED_BY_ADMINISTRATOR. Real browser playback and production deployment remain unverified. Font dependencies unavailable; full npm build including font preparation not verified. Local Node 22.16.0, target Node 24.x.
