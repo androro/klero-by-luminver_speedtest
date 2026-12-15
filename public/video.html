@@ -73,12 +73,15 @@
           <div id="video-player" hidden><video id="test-video" muted playsinline preload="none" aria-label="Klip video pengujian"></video><progress id="video-progress" max="1" value="0" aria-label="Progres klip"></progress></div>
           <p id="video-state" role="status" aria-live="polite">Siap menguji</p>
           <div class="video-actions"><button id="video-start" class="button button-primary" type="button">Mulai tes video</button><button id="video-cancel" class="button button-secondary" type="button" hidden>Batalkan</button></div>
-          <p class="video-note">Total klip sekitar 35 MB; penggunaan data dapat berbeda. Tes video tidak berjalan otomatis.</p>
+          <p class="video-note">Total klip sekitar 35 MB; penggunaan data dapat berbeda. Tes video tidak berjalan otomatis. Lokasi perkiraan dan hasil pemutaran disimpan di browser; IP dapat digunakan untuk deteksi provider. <a href="/about.html#privacy">Privasi</a>.</p>
         </section>
         <section id="video-results" class="panel video-panel" hidden aria-labelledby="video-results-title">
           <h2 id="video-results-title">Hasil tes video</h2>
           <div class="video-metrics"><div><p>Resolusi maksimal</p><strong id="video-resolution">—</strong></div><div><p>Waktu muat</p><strong id="video-load">—</strong></div><div><p>Buffering</p><strong id="video-buffer">—</strong></div></div>
           <p id="video-sample-label" class="video-note"></p>
+          <p class="video-note">Lokasi perkiraan: <strong id="video-location">—</strong> · Berdasarkan IP</p>
+          <div class="video-actions"><button id="video-copy" class="button button-secondary" type="button" disabled>Salin hasil</button><a class="button button-quiet" href="/results.html#video-history">Lihat riwayat</a></div>
+          <p id="video-save-status" class="video-note" role="status"></p>
           <details><summary>Rincian resolusi</summary><div class="table-scroll" tabindex="0" role="region" aria-label="Rincian tes video"><table><thead><tr><th>Resolusi</th><th>Waktu muat</th><th>Buffering</th><th>Hasil</th></tr></thead><tbody id="video-levels"></tbody></table></div></details>
           <p class="video-note">Resolusi tertinggi yang lulus tes singkat KLERO. Hasil dapat berbeda pada layanan streaming lain. <a href="/about.html">Metode</a></p>
         </section>

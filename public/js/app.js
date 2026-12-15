@@ -1,3 +1,4 @@
+import { locationLabel } from './location-context.js';
 import { detectNetwork, networkPresentation, loadNetworkPreference, saveNetworkPreference } from './network-context.js';
 import { renderQuality } from './quality.js';
 import { SpeedtestController, TEST_PROFILES, fetchConnectionInfo } from './speedtest.js';
@@ -397,6 +398,7 @@ controller.addEventListener('complete', ({ detail }) => {
   $('copy-result').disabled = false;
   renderDiagnostics(currentResult);
   renderQuality($('connection-quality'), currentResult);
+  $('location-value').textContent = locationLabel(currentResult.location, 'Tidak tersedia');
   const saved = saveResult(currentResult);
   if (saved.warning) { $('summary-detail').textContent = saved.warning; showToast(saved.warning); }
 }, listenerOptions);

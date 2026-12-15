@@ -2,7 +2,13 @@
 
 **Internet Speed Test · Test your connection.**
 
-Developer: Lumin Vertikal Studio. Versi **1.4.1** — perbaikan awal tes video; lokasi perkiraan berbasis IP dan tes video hingga 2160p dipertahankan. Engine speedtest, Geist dan branding dipertahankan.
+Developer: Lumin Vertikal Studio. Versi **1.4.2** — riwayat video dan lokasi perkiraan tersimpan; lokasi perkiraan berbasis IP dan tes video hingga 2160p dipertahankan. Engine speedtest, Geist dan branding dipertahankan.
+
+## Riwayat video dan lokasi (1.4.2)
+
+- Results memiliki dua tabel: speedtest dan video, masing-masing maksimal 20 hasil, terbaru di atas. Riwayat video menyimpan hasil pemutaran aktual, resolusi tertinggi yang memenuhi kriteria, waktu muat, jumlah dan durasi buffering, konteks provider/jaringan, serta lokasi perkiraan. Tes yang dibatalkan atau tidak pernah memulai pemutaran tidak disimpan.
+- Kedua tes mengambil snapshot lokasi ketika mulai; lookup video menggunakan `/api/info` sebelum playback, kegagalan lookup tidak menghalangi tes. Kota/kode wilayah/negara dari Vercel, atau negara provider sebagai fallback. Tidak menyimpan IP, GPS, atau koordinat. Lokasi tidak tersedia ditampilkan sebagai tidak tercatat; hasil lama tidak ditebak.
+- Riwayat video memakai `klero:video-history:v1`, kunci riwayat speedtest tetap. Salin hasil menyertakan lokasi. Tombol Hapus riwayat menghapus kedua jenis riwayat. Penghapusan/penyimpanan gagal diberi pemberitahuan. Tidak ada perubahan algoritme, API, atau konfigurasi Vercel.
 
 ## Perbaikan tes video (1.4.1)
 
@@ -10,11 +16,11 @@ Web Locks tidak lagi menggabungkan `ifAvailable` dan `signal` (kombinasi yang di
 
 ## Lokasi perkiraan dan tes video (1.4.0)
 
-- Halaman utama menampilkan kota dan negara dari header geolokasi IP Vercel (`x-vercel-ip-city`, `x-vercel-ip-country`, `x-vercel-ip-country-region`). Jika kota tidak tersedia, tampil kode wilayah/negara yang tersedia; jika hanya negara provider diketahui, tampil negara itu. Tidak meminta GPS atau token baru. Lokasi dan IP tidak disimpan dalam riwayat. VPN, proxy, dan routing ISP dapat menghasilkan lokasi berbeda.
+- Halaman utama menampilkan kota dan negara dari header geolokasi IP Vercel (`x-vercel-ip-city`, `x-vercel-ip-country`, `x-vercel-ip-country-region`). Jika kota tidak tersedia, tampil kode wilayah/negara yang tersedia; jika hanya negara provider diketahui, tampil negara itu. Tidak meminta GPS atau token baru. Pada 1.4.0 lokasi belum disimpan; sejak 1.4.2 lokasi perkiraan disimpan bersama hasil, tanpa IP. VPN, proxy, dan routing ISP dapat menghasilkan lokasi berbeda.
 - Tab **Video** (`/video.html`) adalah tes independen yang harus dimulai pengguna. Speedtest biasa tidak mengunduh klip video. Web Locks memakai identifier lama untuk menolak tes bersamaan antar-tab pada browser yang mendukungnya. Cancel, offline, pagehide, dan tab tidak aktif membatalkan playback dan melepas sumber video.
 - Lima klip sintetis asli H.264 MP4 tanpa audio, masing-masing 8 detik, 24 fps, dengan resolusi 360p, 720p, 1080p, 1440p, 2160p. Bitrate target encoder 0,7 / 2,5 / 5 / 9 / 16 Mbps. Total aset sekitar 34,8 MB desimal, trafik aktual dapat berbeda akibat Range/retry. Klip dibuat dari FFmpeg testsrc2, bukan dari YouTube/Netflix.
 - `playing` pertama menentukan waktu muat sejak sumber dipasang dan pemutaran diminta. `waiting` setelah pemutaran dimulai sampai `playing` berikutnya atau tes berakhir mengukur buffering; episode di bawah 250 ms tidak dihitung. Timeout per klip 45 detik. Kriteria lulus: video selesai, tinggi video cocok, waktu muat <=5 detik, total buffering <=0,5 detik. Tes berhenti pada tingkat pertama yang tidak lulus. Ringkasan memakai tingkat tertinggi yang lulus atau sampel terakhir jika tidak ada yang lulus; rincian tiap tingkat ditampilkan. Tidak mengklaim kemampuan 4K universal atau hasil layanan streaming tertentu. Playback singkat dipengaruhi perangkat/codec, kebijakan browser, dan buffering awal; ini bukan pengukuran berkelanjutan atau kualitas decoder yang tervalidasi.
-- File disajikan dari CDN yang sama dengan query unik, no-store, dan byte ranges; server lokal mendukung HTTP 206 untuk MP4. Tidak ada Function transfer besar baru. Tidak ada penyimpanan riwayat video pada rilis ini.
+- File disajikan dari CDN yang sama dengan query unik, no-store, dan byte ranges; server lokal mendukung HTTP 206 untuk MP4. Tidak ada Function transfer besar baru. Riwayat video tersedia sejak 1.4.2.
 - Tidak perlu konfigurasi baru. Jalankan `npm install` untuk font Geist, `npm run build`, `npm test`, dan deploy proyek seperti sebelumnya. Verifikasi produksi video dan lokasi setelah deployment.
 
 ## Koneksi lambat dan tampilan terpusat (1.3.8)
@@ -405,11 +411,11 @@ npx vercel
 npx vercel --prod
 ```
 
-CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.4.1 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
+CLI Vercel dapat memerlukan login, koneksi jaringan, dan pemilihan project. `npx vercel dev` tersedia untuk memeriksa perilaku runtime Vercel lokal; server bawaan `npm run dev` tidak memerlukan login. **Revisi 1.4.2 belum dideploy ke akun Vercel pengguna dari lingkungan pengembangan ini.** v1.1.0 telah diuji pengguna; perubahan terbaru telah diuji secara lokal. Alur browser produksi, throttling, dan perbandingan ulang Ookla menunggu deployment baru.
 
 ### Memperbarui deployment yang sudah ada
 
-Ganti source proyek dengan isi paket 1.4.1, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.4.1 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.4.1; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
+Ganti source proyek dengan isi paket 1.4.2, termasuk modul provider, engine, profil, UI, dan history, lalu push ke branch yang dipakai Vercel atau jalankan `npx vercel --prod` dari root proyek yang sudah terhubung. Tidak perlu menghapus riwayat atau mengganti domain. Setelah deployment baru berstatus Ready, muat ulang halaman dan pastikan bagian About menampilkan versi 1.4.2 dan informasi koneksi muncul tanpa menjalankan GO. Pastikan deployment memakai source 1.4.2; tombol Redeploy pada commit lama hanya menerbitkan ulang engine lama.
 
 ## Pengujian
 

@@ -1,3 +1,5 @@
+import { locationLabel } from './location-context.js';
+import { clearVideoHistory, copyVideoResult, loadVideoHistory, VIDEO_HISTORY_KEY, videoResolutionLabel, videoSeconds, videoBufferLabel } from './video-history.js';
 import './static-page.js';
 import { clearHistory, copyResult, HISTORY_KEY, loadHistory } from './results.js';
 import { networkLabel, providerLabel } from './network-context.js';
@@ -5,7 +7,7 @@ import { formatDate, formatNumber } from './utils.js';
 const $ = id => document.getElementById(id);
 const lifetime = new AbortController();
 const listenerOptions = { signal: lifetime.signal };
-let history = [], toastTimer;
+let history = [], videoHistory = [], toastTimer;
 function showToast(message) {
   clearTimeout(toastTimer);
   $('toast').textContent = message;
@@ -20,11 +22,11 @@ function setStorageNotice(warning) {
 
 function renderHistory(state) {
   history = state.items;
-  setStorageNotice(state.warning);
+
   $('history-count').textContent = String(history.length);
   $('history-table').hidden = history.length === 0;
   $('history-empty').hidden = history.length !== 0;
-  $('clear-history').disabled = !history.length && !state.warning;
+
   const fragment = document.createDocumentFragment();
   for (const result of history) {
     const row = document.createElement('tr');
@@ -57,6 +59,10 @@ function renderHistory(state) {
       // Insert before latency columns, matching the table header.
       row.insertBefore(cell, row.children[key === 'network' ? 3 : 4]);
     }
+    const location = document.createElement('td');
+    location.className = 'history-location';
+    location.textContent = locationLabel(result.location);
+    row.insertBefore(location, row.children[5]);
     for (const phase of ['download', 'upload']) {
       const cell = document.createElement('td');
       cell.textContent = formatNumber(result.details?.loadedLatency?.[phase]?.value);
@@ -83,12 +89,51 @@ $('history-body').addEventListener('click', async event => {
   try { await copyResult(result); showToast('Hasil riwayat berhasil disalin.'); }
   catch (error) { showToast(error.message); }
 }, listenerOptions);
+function renderVideoHistory(state) {
+  videoHistory = state.items;
+  $('video-history-count').textContent = String(videoHistory.length);
+  $('video-history-table').hidden = !videoHistory.length;
+  $('video-history-empty').hidden = Boolean(videoHistory.length);
+  const fragment = document.createDocumentFragment();
+  for (const result of videoHistory) {
+    const row = document.createElement('tr');
+    const dateCell = document.createElement('td');
+    const time = document.createElement('time');
+    time.dateTime = result.timestamp; time.textContent = formatDate(result.timestamp); dateCell.append(time); row.append(dateCell);
+    for (const [text, cls] of [
+      [videoResolutionLabel(result), ''], [videoSeconds(result.sample?.startupMs), ''], [videoBufferLabel(result.sample), ''],
+      [networkLabel(result.network), 'history-network'], [providerLabel(result.provider), 'history-provider'], [locationLabel(result.location), 'history-location'],
+    ]) {
+      const cell = document.createElement('td'); cell.textContent = text; cell.className = cls;
+      row.append(cell);
+    }
+    if (!result.resolution && result.sample) { const note = document.createElement('small'); note.textContent = `Diukur pada ${result.sample.resolution}p`; row.children[1].append(document.createElement('br'), note); }
+    const action = document.createElement('td'); const button = document.createElement('button');
+    button.type = 'button'; button.className = 'button button-quiet history-copy'; button.dataset.videoCopyId = result.id; button.textContent = 'Salin';
+    button.setAttribute('aria-label', `Salin hasil video ${formatDate(result.timestamp)}`); action.append(button); row.append(action); fragment.append(row);
+  }
+  $('video-history-body').replaceChildren(fragment);
+}
+function renderAll(speed = loadHistory(), video = loadVideoHistory()) {
+  renderHistory(speed); renderVideoHistory(video);
+  const warning = [speed.warning, video.warning].filter(Boolean).join(' ');
+  setStorageNotice(warning);
+  $('clear-history').disabled = !history.length && !videoHistory.length && !warning;
+}
+$('video-history-body').addEventListener('click', async event => {
+  const button = event.target.closest('[data-video-copy-id]');
+  const result = button && videoHistory.find(item => item.id === button.dataset.videoCopyId);
+  if (!result) return;
+  try { await copyVideoResult(result); showToast('Hasil video berhasil disalin.'); }
+  catch (error) { showToast(error.message); }
+}, listenerOptions);
 $('clear-history').addEventListener('click', () => {
   const state = clearHistory();
-  renderHistory(state);
-  showToast(state.warning || 'Riwayat pengujian dihapus.');
+  const video = clearVideoHistory();
+  renderAll(state, video);
+  showToast([state.warning, video.warning].filter(Boolean).join(' ') || 'Riwayat speedtest dan video dihapus.');
 }, listenerOptions);
-window.addEventListener('storage', event => { if (event.key === HISTORY_KEY || event.key === null) renderHistory(loadHistory()); }, listenerOptions);
-window.addEventListener('pageshow', () => renderHistory(loadHistory()), listenerOptions);
+window.addEventListener('storage', event => { if (event.key === HISTORY_KEY || event.key === VIDEO_HISTORY_KEY || event.key === null) renderAll(); }, listenerOptions);
+window.addEventListener('pageshow', () => renderAll(), listenerOptions);
 window.addEventListener('pagehide', event => { clearTimeout(toastTimer); if (!event.persisted) lifetime.abort(); }, listenerOptions);
-renderHistory(loadHistory());
+renderAll();

@@ -1,3 +1,4 @@
+import { sanitizeLocation, locationLabel } from './location-context.js';
 import { summarizeLoadedLatency } from './loaded-latency.js';
 import { sanitizeNetwork, sanitizeProvider, networkLabel, providerLabel } from './network-context.js';
 import { qualityScores, QUALITY_LABELS } from './quality.js';
@@ -146,6 +147,7 @@ export function validateResult(value) {
   // Legacy records do not gain invented historical metadata.
   if (value.network !== undefined) result.network = sanitizeNetwork(value.network);
   if (value.provider !== undefined) result.provider = sanitizeProvider(value.provider);
+  if (value.location !== undefined) result.location = sanitizeLocation(value.location);
   // Keep audit data, but deliberately never persist the public IP or arbitrary objects.
   result.details = {};
   const parallel = isParallelMethod(value.details?.method);
@@ -249,6 +251,7 @@ export function formatResultText(result) {
     ...(result.details?.loadedLatency ? ['download', 'upload'].map(phase => `${phase === 'download' ? 'Download' : 'Upload'} latency: ${Number.isFinite(result.details.loadedLatency[phase]?.value) ? formatNumber(result.details.loadedLatency[phase].value) + ' ms' : 'Tidak tersedia'}`) : []),
     `Jenis koneksi saat mulai: ${result.network ? networkLabel(result.network) : "Tidak tercatat"}`,
     `Provider: ${result.provider ? providerLabel(result.provider) : "Tidak tercatat"}`,
+    `Lokasi perkiraan: ${locationLabel(result.location)}`,
     `Server: ${result.server?.name || 'Tidak tersedia'}${result.server?.region ? ` / ${result.server.region}` : ''}`,
     parallel
       ? 'Metode: request HTTP paralel adaptif. Total byte dihitung terhadap satu interval bersama, dari request terukur pertama sampai respons terakhir selesai. Warm-up tidak masuk hasil.'
@@ -281,7 +284,7 @@ export function formatDiagnosticsJSON(result) {
   return JSON.stringify(clean, null, 2);
 }
 
-async function copyText(text) {
+export async function copyText(text) {
   if (navigator.clipboard?.writeText && globalThis.isSecureContext) {
     try { await navigator.clipboard.writeText(text); return; } catch { /* Try a user-gesture fallback. */ }
   }
@@ -308,6 +311,7 @@ export function formatPublicResultText(result) {
     `Download latency: ${latency('download')}`, `Upload latency: ${latency('upload')}`,
     `Jenis koneksi: ${result.network ? networkLabel(result.network) : 'Tidak tercatat'}`,
     `Provider: ${result.provider ? providerLabel(result.provider) : 'Tidak tercatat'}`,
+    `Lokasi perkiraan: ${locationLabel(result.location)}`,
     `Server: ${result.server?.name || 'Tidak tersedia'}${result.server?.region ? ' / ' + result.server.region : ''}`,
     ...(scores ? [`Estimasi kualitas: Browsing ${scores.browsing}/5 · Gaming ${scores.gaming}/5 · Streaming ${scores.streaming}/5 · Video call ${scores.videoCall}/5`] : []),
     ...(result.server?.platform === 'local' ? ['Pengujian lokal, bukan koneksi internet.'] : []),

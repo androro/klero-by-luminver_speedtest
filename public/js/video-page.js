@@ -1,8 +1,17 @@
+import { fetchConnectionInfo } from './speedtest.js';
+import { locationSnapshot, locationLabel } from './location-context.js';
+import { detectNetwork, loadNetworkPreference, providerSnapshot } from './network-context.js';
+import { saveVideoResult, copyVideoResult, validateVideoResult } from './video-history.js';
 import './static-page.js';
 import { runVideoTest, qualifies, withVideoLock, videoFailureMessage } from './video-test.js';
 const $ = id => document.getElementById(id);
 const video = $('test-video');
-let active = null;
+let active = null, latestResult = null;
+$('video-copy').addEventListener('click', async () => {
+  if (!latestResult) return;
+  try { await copyVideoResult(latestResult); $('video-save-status').textContent = 'Hasil disalin'; }
+  catch (error) { $('video-save-status').textContent = error.message; }
+});
 const seconds = ms => Number.isFinite(ms) ? `${(ms / 1000).toLocaleString('id-ID', {maximumFractionDigits: 2})} dtk` : '—';
 const cancel = () => active?.abort();
 $('video-cancel').addEventListener('click', cancel);
@@ -13,9 +22,19 @@ $('video-start').addEventListener('click', async () => {
   if (active) return;
   const controller = new AbortController(); active = controller;
   $('video-start').disabled = true; $('video-cancel').hidden = false;
+  latestResult = null; $('video-copy').disabled = true; $('video-save-status').textContent = '';
   $('video-results').hidden = true; $('video-player').hidden = false;
   $('video-progress').value = 0; $('video-state').textContent = 'Menyiapkan video…';
   const execute = async () => {
+    const timestamp = new Date().toISOString();
+    const selection = loadNetworkPreference();
+    let info = null;
+    try { info = await fetchConnectionInfo({ signal: controller.signal }); } catch { /* Connection metadata is optional. */ }
+    if (controller.signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
+    const client = info?.client;
+    const network = detectNetwork(selection, navigator, client);
+    const location = locationSnapshot(client);
+    const provider = providerSnapshot(client);
     const result = await runVideoTest(video, {
       signal: controller.signal,
       onLevel: level => { $('video-state').textContent = `Menguji ${level}p…`; $('video-progress').value = 0; },
@@ -32,6 +51,14 @@ $('video-start').addEventListener('click', async () => {
       for (const value of [`${sample.resolution}p`, seconds(sample.startupMs), sample.startupMs === null ? '—' : `${sample.bufferCount} kali · ${seconds(sample.bufferMs)}`, status]) { const cell = document.createElement('td'); cell.textContent = value; row.append(cell); }
       list.append(row);
     }
+    if (controller.signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
+    $('video-location').textContent = locationLabel(location, 'Tidak tersedia');
+    latestResult = validateVideoResult({ ...result, id: globalThis.crypto?.randomUUID?.() || `video-${Date.now()}`, timestamp, location, provider, network });
+    if (latestResult) {
+      const saved = saveVideoResult(latestResult);
+      $('video-copy').disabled = false;
+      $('video-save-status').textContent = saved.warning || 'Hasil tersimpan di Results';
+    } else $('video-save-status').textContent = 'Belum ada pemutaran yang dapat disimpan';
     $('video-results').hidden = false;
     $('video-state').textContent = result.resolution ? 'Tes video selesai' : videoFailureMessage(result.sample?.reason);
   };

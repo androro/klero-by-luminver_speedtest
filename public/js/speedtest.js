@@ -1,3 +1,4 @@
+import { locationSnapshot } from './location-context.js';
 import { measureWithLoadedLatency } from './loaded-latency.js';
 import { providerSnapshot, sanitizeNetwork, resolveNetworkAtStart } from './network-context.js';
 import { measurePing } from './ping.js';
@@ -190,7 +191,7 @@ export class SpeedtestController extends EventTarget {
         timestamp: session.timestamp,
         download: download.value, upload: upload.value, ping: ping.value, jitter,
         server: info.server,
-        network: networkAtStart, provider: providerSnapshot(info.client),
+        network: networkAtStart, provider: providerSnapshot(info.client), location: locationSnapshot(info.client),
         details: {
           download, upload, pingSamples: ping.samples,
           ...(this.options.loadedLatency === true ? { loadedLatency: { download: downloadLatency, upload: uploadLatency } } : {}),

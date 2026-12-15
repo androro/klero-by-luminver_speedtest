@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#121416">
-    <meta name="description" content="Lihat dan salin riwayat Internet Speed Test KLERO, termasuk provider, jenis koneksi, download, upload, ping, dan jitter.">
+    <meta name="description" content="Lihat riwayat tes kecepatan dan video KLERO, termasuk lokasi perkiraan, provider, dan jenis koneksi.">
     <meta name="color-scheme" content="dark">
     <title>Riwayat pengujian | KLERO by LuminVer</title>
     <meta name="application-name" content="KLERO">
@@ -12,7 +12,7 @@
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="KLERO by LuminVer">
     <meta property="og:title" content="Riwayat pengujian | KLERO by LuminVer">
-    <meta property="og:description" content="Lihat dan salin riwayat Internet Speed Test KLERO, termasuk provider, jenis koneksi, download, upload, ping, dan jitter.">
+    <meta property="og:description" content="Lihat riwayat tes kecepatan dan video KLERO, termasuk lokasi perkiraan, provider, dan jenis koneksi.">
     <meta property="og:locale" content="id_ID">
     <meta property="og:url" content="https://lumin-speedtest.vercel.app/results.html">
     <meta property="og:image" content="https://lumin-speedtest.vercel.app/assets/social-card.png">
@@ -22,7 +22,7 @@
     <meta property="og:image:alt" content="KLERO by LuminVer — Internet Speed Test. Test your connection.">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Riwayat pengujian | KLERO by LuminVer">
-    <meta name="twitter:description" content="Lihat dan salin riwayat Internet Speed Test KLERO, termasuk provider, jenis koneksi, download, upload, ping, dan jitter.">
+    <meta name="twitter:description" content="Lihat riwayat tes kecepatan dan video KLERO, termasuk lokasi perkiraan, provider, dan jenis koneksi.">
     <meta name="twitter:image" content="https://lumin-speedtest.vercel.app/assets/social-card.png">
     <meta name="twitter:image:alt" content="KLERO by LuminVer — Internet Speed Test. Test your connection.">
     <link rel="canonical" href="https://lumin-speedtest.vercel.app/results.html">
@@ -66,14 +66,20 @@
 
     <main class="container">
       <section id="results" class="history-section" aria-labelledby="history-title">
-        <div class="section-heading"><div><p class="eyebrow">Hasil tersimpan</p><h2 id="history-title">Riwayat pengujian <span id="history-count" class="count-badge">0</span></h2><p>20 hasil terakhir, termasuk jenis koneksi saat mulai dan provider yang terdeteksi. Tersimpan di browser ini.</p></div><button id="clear-history" class="button button-quiet" type="button" disabled>Hapus riwayat</button></div>
+        <div class="section-heading"><div><p class="eyebrow">Hasil tersimpan</p><h2 id="history-title">Riwayat speedtest <span id="history-count" class="count-badge">0</span></h2><p>Hasil speedtest dan video tersimpan di browser ini, masing-masing maksimal 20 hasil.</p></div><button id="clear-history" class="button button-quiet" type="button" disabled>Hapus semua riwayat</button></div>
         <p id="storage-notice" class="notice notice-warning" role="status" hidden></p>
         <div class="panel history-panel">
           <div id="history-empty" class="history-empty"><span class="history-empty-icon"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg></span><div><h3>Belum ada riwayat</h3><p>Hasil pengujian pertama akan muncul di sini</p></div><a href="/" class="text-link">Mulai pengujian <span aria-hidden="true">↗</span></a></div>
-          <div id="history-table" class="table-scroll" tabindex="0" role="region" aria-label="Riwayat pengujian, dapat digulir" hidden><table><caption class="sr-only">Riwayat hasil pengujian kecepatan internet</caption><thead><tr><th scope="col">Waktu</th><th scope="col"><span class="table-download">↓</span> Download <small>Mbps</small></th><th scope="col"><span class="table-upload">↑</span> Upload <small>Mbps</small></th><th scope="col">Jenis koneksi</th><th scope="col">Provider jaringan</th><th scope="col">Ping <small>ms</small></th><th scope="col">Jitter <small>ms</small></th><th scope="col">Download latency <small>ms</small></th><th scope="col">Upload latency <small>ms</small></th><th scope="col"><span class="sr-only">Salin hasil</span></th></tr></thead><tbody id="history-body"></tbody></table></div>
+          <div id="history-table" class="table-scroll" tabindex="0" role="region" aria-label="Riwayat pengujian, dapat digulir" hidden><table><caption class="sr-only">Riwayat hasil pengujian kecepatan internet</caption><thead><tr><th scope="col">Waktu</th><th scope="col"><span class="table-download">↓</span> Download <small>Mbps</small></th><th scope="col"><span class="table-upload">↑</span> Upload <small>Mbps</small></th><th scope="col">Jenis koneksi</th><th scope="col">Provider jaringan</th><th scope="col">Lokasi perkiraan</th><th scope="col">Ping <small>ms</small></th><th scope="col">Jitter <small>ms</small></th><th scope="col">Download latency <small>ms</small></th><th scope="col">Upload latency <small>ms</small></th><th scope="col"><span class="sr-only">Salin hasil</span></th></tr></thead><tbody id="history-body"></tbody></table></div>
         </div>
       </section>
-
+      <section id="video-history" class="history-section" aria-labelledby="video-history-title">
+        <div class="section-heading"><div><p class="eyebrow">Video test</p><h2 id="video-history-title">Riwayat video <span id="video-history-count" class="count-badge">0</span></h2><p>Resolusi maksimal, waktu muat, buffering, dan lokasi saat pengujian.</p></div></div>
+        <div class="panel history-panel">
+          <div id="video-history-empty" class="history-empty"><span class="history-empty-icon"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg></span><div><h3>Belum ada riwayat video</h3><p>Hasil tes video akan muncul di sini</p></div><a href="/video.html" class="text-link">Mulai tes video <span aria-hidden="true">↗</span></a></div>
+          <div id="video-history-table" class="table-scroll" tabindex="0" role="region" aria-label="Riwayat video, dapat digulir" hidden><table><caption class="sr-only">Riwayat hasil tes video</caption><thead><tr><th scope="col">Waktu</th><th scope="col">Resolusi maksimal</th><th scope="col">Waktu muat</th><th scope="col">Buffering</th><th scope="col">Jenis koneksi</th><th scope="col">Provider jaringan</th><th scope="col">Lokasi perkiraan</th><th scope="col"><span class="sr-only">Salin hasil</span></th></tr></thead><tbody id="video-history-body"></tbody></table></div>
+        </div>
+      </section>
     </main>
 
     <footer class="site-footer container"><a class="footer-brand" href="/"><img src="/assets/logo.svg" alt="" width="22" height="22"><span class="footer-lockup"><strong>klero.</strong><span>by LuminVer</span></span></a><p>© 2026 Lumin Vertikal Studio</p><a href="/about.html">Metode &amp; transparansi <span aria-hidden="true">↗</span></a></footer>
