@@ -77,3 +77,19 @@
   50% { transform:translate3d(24px,120px,0) }
   to { transform:translate3d(0,240px,0) }
 }
+
+.holiday-notice {
+  margin:0;
+  padding:7px 16px;
+  background:var(--surface);
+  border-bottom:1px solid var(--border-soft);
+  color:var(--muted);
+  text-align:center;
+  text-wrap:balance;
+  font-size:12px;
+  line-height:1.45;
+}
+.holiday-notice strong { color:var(--green); font-weight:600 }
+@media (max-width:560px) {
+  .holiday-notice strong { display:block }
+}

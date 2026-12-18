@@ -1,4 +1,6 @@
 export default {
+  "Selamat Natal dan Tahun Baru!": "Merry Christmas and Happy New Year!",
+  "Semoga liburan ini membawa kehangatan dan kebahagiaan.": "May this holiday season bring you warmth and joy.",
   "Kenali metode Internet Speed Test KLERO, penilaian kualitas koneksi, privasi, dan batas pengukuran. Dikembangkan oleh Lumin Vertikal Studio.": "Learn how KLERO measures internet speed, rates connection quality and handles your data.",
   "Tentang & metode pengukuran | KLERO by LuminVer": "About & measurement methods | KLERO by LuminVer",
   "Langsung ke konten": "Skip to content",

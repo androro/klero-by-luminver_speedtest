@@ -2,9 +2,11 @@
 
 **Internet Speed Test · Test your connection.**
 
-Developer: Lumin Vertikal Studio. Versi **1.5.3**.
+Developer: Lumin Vertikal Studio. Versi **1.5.4**.
 
 ## Musim dingin dan bahasa Inggris
+
+Ucapan Natal dan Tahun Baru di atas navigasi mengikuti bahasa pengguna dan tetap tampil saat dekorasi dimatikan. Kepadatan salju dikurangi dari 19 menjadi 8 butir per pola.
 
 - Pilih ❄ di header untuk mematikan atau mengaktifkan tema Natal dan Tahun Baru. Tema aktif secara default sepanjang tahun sampai dimatikan. Lampu, bola Natal, dan salju memakai SVG lokal. Warna mengikuti palet asli KLERO. Lampu berada di bawah navigasi dan tumpukan salju di tepi atas panel Speedtest dan Video. Animasi salju memenuhi layar di keempat halaman, berhenti saat pengujian berlangsung dan mengikuti preferensi pengurangan gerakan perangkat.
 - Pilih EN untuk bahasa Inggris atau ID untuk kembali ke bahasa Indonesia. Pergantian bahasa memuat ulang halaman. Tombol bahasa dinonaktifkan saat tes aktif. Hasil tersimpan dapat dibuka kembali di Results.
