@@ -36,3 +36,47 @@
   .connection-indicator::after { content:'Online'; font-size:11px }
   .connection-indicator:is(.offline,.is-offline,[data-status=offline])::after { content:'Offline' }
 }
+
+/* The light string hangs in the existing gap below navigation. */
+.winter .site-header { position:relative }
+.winter .site-header::after {
+  content:""; position:absolute; inset:100% 0 auto; height:32px;
+  background:url('/assets/lights.svg') repeat-x center top; pointer-events:none;
+}
+.winter .gauge-panel-header::after {
+  content:""; position:absolute; top:0; right:13%; width:min(16%,144px);
+  aspect-ratio:164/154; background:url('/assets/baubles.svg') center/contain no-repeat;
+  pointer-events:none;
+}
+@media(max-width:820px){
+  .winter .site-header::after { height:24px; background-size:120px 24px }
+  .winter .gauge-panel-header::after { right:14%; width:13% }
+}
+@media(max-width:630px){
+  .winter .gauge-panel-header::after { width:clamp(49px,15%,68px); right:27% }
+  .winter .test-layout:not([data-test-state="idle"]) .gauge-panel-header::after { display:none }
+}
+.snowfall { display:none }
+@media (prefers-reduced-motion:no-preference) {
+  .winter body,.winter .gauge-panel { isolation:isolate }
+  .winter .snowfall {
+    display:block; position:fixed; inset:0; overflow:hidden; z-index:-1; pointer-events:none;
+  }
+  .winter .gauge-panel .snowfall {
+    position:absolute; top:54px; bottom:110px; mask-image:linear-gradient(90deg,black,transparent 36% 64%,black);
+  }
+  .snowfall::before,.snowfall::after {
+    content:""; position:absolute; inset:-240px -48px 0;
+    background:url('/assets/flakes.svg') repeat; animation:drift 10s linear infinite;
+  }
+  .snowfall::after {
+    opacity:.68; background-position:100px 60px; background-size:160px 120px;
+    animation-duration:17s; animation-delay:-6s;
+  }
+  body:has(.test-layout[aria-busy=true]) .snowfall { display:none }
+}
+@keyframes drift {
+  from { transform:translate3d(0,0,0) }
+  50% { transform:translate3d(24px,120px,0) }
+  to { transform:translate3d(0,240px,0) }
+}

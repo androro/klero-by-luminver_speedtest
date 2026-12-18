@@ -64,3 +64,12 @@ if (location.search && english) {
     link.href = url;
   }
 }
+
+// Two clipped snow fields keep flakes behind the instrument and outside the header.
+for (const host of [document.body, document.querySelector('.gauge-panel')]) {
+  if (!host) continue;
+  const snow = document.createElement('div');
+  snow.className = 'snowfall';
+  snow.setAttribute('aria-hidden', 'true');
+  host.prepend(snow);
+}
