@@ -1,6 +1,6 @@
 {
   "name": "klero",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "private": true,
   "type": "module",
   "description": "KLERO by LuminVer — Internet Speed Test. Test your connection.",

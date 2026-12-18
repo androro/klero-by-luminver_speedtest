@@ -65,11 +65,8 @@ if (location.search && english) {
   }
 }
 
-// Keep falling snow confined to the test instrument.
-const panel = document.querySelector('.gauge-panel');
-if (panel) {
-  const snow = document.createElement('div');
-  snow.className = 'snowfall';
-  snow.setAttribute('aria-hidden', 'true');
-  panel.prepend(snow);
-}
+// One non-interactive layer covers the viewport on every page.
+const snow = document.createElement('div');
+snow.className = 'snowfall';
+snow.setAttribute('aria-hidden', 'true');
+document.body.append(snow);
