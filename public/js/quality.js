@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // KLERO-defined heuristic tiers, not Ookla methodology or service guarantees.
 // Each tier: minimum download Mbps, minimum upload Mbps, maximum HTTP RTT ms,
 // maximum HTTP RTT variation ms. null means that metric is not used.
@@ -7,7 +8,7 @@ export const QUALITY_RULES = Object.freeze({
   streaming: [[1, null, null, null], [3, null, null, null], [5, null, null, null], [15, null, null, null], [25, null, null, null]],
   videoCall: [[0.5, 0.5, 600, 100], [1, 1, 350, 60], [2, 2, 250, 40], [4, 4, 150, 25], [8, 8, 80, 15]],
 });
-export const QUALITY_LABELS = ['Sangat terbatas', 'Terbatas', 'Cukup', 'Baik', 'Sangat baik', 'Prima'];
+export const QUALITY_LABELS = [t('Sangat terbatas'), t('Terbatas'), t('Cukup'), t('Baik'), t('Sangat baik'), t('Prima')];
 export function qualityScores(result) {
   if (!result || !['download','upload','ping','jitter'].every(key => Number.isFinite(result[key]) && result[key] >= 0)) return null;
   return Object.fromEntries(Object.entries(QUALITY_RULES).map(([key, tiers]) => {
@@ -22,7 +23,7 @@ export function renderQuality(root, result) {
   const scores = qualityScores(result);
   for (const item of root.querySelectorAll('[data-quality]')) {
     const score = scores?.[item.dataset.quality];
-    const label = score === undefined ? 'Belum diuji' : `${score}/5 · ${QUALITY_LABELS[score]}`;
+    const label = score === undefined ? t('Belum diuji') : `${score}/5 · ${QUALITY_LABELS[score]}`;
     item.querySelector('.quality-rating').textContent = label;
     item.querySelector('.quality-dots').setAttribute('aria-label', label);
     item.querySelectorAll('.quality-dot').forEach((dot,i) => dot.classList.toggle('is-filled', score !== undefined && i < score));

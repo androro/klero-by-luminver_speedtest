@@ -1,3 +1,4 @@
+import { t, locale } from './i18n.js';
 // Timing is always monotonic; wall-clock dates are used only for result labels.
 export class TestError extends Error {
   constructor(message, code = 'TEST_FAILED', status = null) {
@@ -35,7 +36,7 @@ export function calculateJitter(values) {
   return difference / (values.length - 1);
 }
 
-export function abortError(message = 'Pengujian dibatalkan.') {
+export function abortError(message = t('Pengujian dibatalkan.')) {
   return new DOMException(message, 'AbortError');
 }
 
@@ -51,7 +52,7 @@ export function createRequestScope(parentSignal, timeoutMs = 20_000) {
     if (disposed || controller.signal.aborted) return;
     clearTimeout(timer);
     timer = setTimeout(() => controller.abort(new TestError(
-      'Tidak ada respons atau aktivitas transfer dalam batas waktu.', 'TIMEOUT'
+      t('Tidak ada respons atau aktivitas transfer dalam batas waktu.'), 'TIMEOUT'
     )), timeoutMs);
   };
   const abort = () => {
@@ -100,16 +101,16 @@ export function cacheBust(path) {
 export function responseError(response) {
   if (response.status === 429) {
     const seconds = Number(response.headers.get('Retry-After'));
-    return new TestError(`Terlalu banyak request. ${seconds > 0 ? `Tunggu sekitar ${seconds} detik lalu coba lagi.` : 'Tunggu satu menit lalu coba lagi.'}`, 'RATE_LIMIT', 429);
+    return new TestError(`Terlalu banyak request. ${seconds > 0 ? `Tunggu sekitar ${seconds} detik lalu coba lagi.` : t('Tunggu satu menit lalu coba lagi.')}`, 'RATE_LIMIT', 429);
   }
-  if (response.status === 413) return new TestError('Server menolak ukuran payload upload (HTTP 413).', 'PAYLOAD_LIMIT', 413);
+  if (response.status === 413) return new TestError(t('Server menolak ukuran payload upload (HTTP 413).'), 'PAYLOAD_LIMIT', 413);
   return new TestError(`Endpoint pengujian merespons HTTP ${response.status}. Periksa konfigurasi server.`, 'HTTP_ERROR', response.status);
 }
 
 export function requestError(error, signal) {
   if (signal?.aborted) return signal.reason || abortError();
   if (error instanceof TestError || error?.name === 'AbortError') return error;
-  return new TestError('Transfer jaringan gagal. Periksa koneksi dan ketersediaan endpoint, lalu coba lagi.', 'NETWORK');
+  return new TestError(t('Transfer jaringan gagal. Periksa koneksi dan ketersediaan endpoint, lalu coba lagi.'), 'NETWORK');
 }
 
 export async function fetchJSON(path, { signal, timeoutMs = 6000, ...options } = {}) {
@@ -132,19 +133,19 @@ export async function fetchJSON(path, { signal, timeoutMs = 6000, ...options } =
   }
 }
 
-const numbers = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+const numbers = new Intl.NumberFormat(locale, { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 export function formatNumber(value) {
   return Number.isFinite(value) && value >= 0 ? numbers.format(value) : '—';
 }
 
 export function formatBytes(value) {
-  return Number.isFinite(value) ? `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(value / 1_000_000)} MB` : '—';
+  return Number.isFinite(value) ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value / 1_000_000)} MB` : '—';
 }
 
 export function formatDate(value) {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(locale, {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
   }).format(date);
 }

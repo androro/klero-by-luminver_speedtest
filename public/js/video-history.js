@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { LEVELS, qualifies, summarizeVideo } from './video-test.js';
 import { sanitizeLocation, locationLabel } from './location-context.js';
 import { sanitizeNetwork, sanitizeProvider, networkLabel, providerLabel } from './network-context.js';
@@ -23,7 +24,7 @@ export function validateVideoResult(value) {
 }
 export function loadVideoHistory(storage) {
   const target = storageOrNull(storage);
-  if (!target) return { items: [], warning: 'Penyimpanan riwayat video tidak tersedia.' };
+  if (!target) return { items: [], warning: t('Penyimpanan riwayat video tidak tersedia.') };
   try {
     const raw = target.getItem(VIDEO_HISTORY_KEY);
     if (!raw) return { items: [], warning: null };
@@ -31,27 +32,27 @@ export function loadVideoHistory(storage) {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) throw Error('Invalid history');
     const items = parsed.map(validateVideoResult).filter(Boolean).sort((a,b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)).slice(0, MAX_VIDEO_HISTORY);
-    return { items, warning: items.length < Math.min(parsed.length, MAX_VIDEO_HISTORY) ? 'Sebagian riwayat video tidak valid.' : null };
-  } catch { return { items: [], warning: 'Riwayat video tidak dapat dibaca.' }; }
+    return { items, warning: items.length < Math.min(parsed.length, MAX_VIDEO_HISTORY) ? t('Sebagian riwayat video tidak valid.') : null };
+  } catch { return { items: [], warning: t('Riwayat video tidak dapat dibaca.') }; }
 }
 export function saveVideoResult(value, storage) {
   const clean = validateVideoResult(value), target = storageOrNull(storage);
-  if (!clean) return { items: loadVideoHistory(target).items, warning: 'Tes video belum memiliki hasil pemutaran yang dapat disimpan.' };
+  if (!clean) return { items: loadVideoHistory(target).items, warning: t('Tes video belum memiliki hasil pemutaran yang dapat disimpan.') };
   const items = [clean, ...loadVideoHistory(target).items.filter(item => item.id !== clean.id)].sort((a,b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)).slice(0, MAX_VIDEO_HISTORY);
   try { if (!target) throw Error('Unavailable'); target.setItem(VIDEO_HISTORY_KEY, JSON.stringify(items)); return { items, warning: null }; }
-  catch { return { items, warning: 'Hasil video tidak dapat disimpan. Salin hasil sebelum menutup halaman.' }; }
+  catch { return { items, warning: t('Hasil video tidak dapat disimpan. Salin hasil sebelum menutup halaman.') }; }
 }
 export function clearVideoHistory(storage) {
   const target = storageOrNull(storage);
   try { if (!target) throw Error('Unavailable'); target.removeItem(VIDEO_HISTORY_KEY); return { items: [], warning: null }; }
-  catch { return { ...loadVideoHistory(target), warning: 'Riwayat video tidak dapat dihapus.' }; }
+  catch { return { ...loadVideoHistory(target), warning: t('Riwayat video tidak dapat dihapus.') }; }
 }
-export const videoResolutionLabel = result => result.resolution ? `${result.resolution}p${result.resolution === 2160 ? ' (4K)' : ''}` : 'Belum memenuhi';
-export const videoSeconds = ms => Number.isFinite(ms) ? `${formatNumber(ms / 1000)} dtk` : '—';
-export const videoBufferLabel = sample => Number.isFinite(sample?.startupMs) ? `${sample.bufferCount} kali · ${videoSeconds(sample.bufferMs)}` : '—';
+export const videoResolutionLabel = result => result.resolution ? `${result.resolution}p${result.resolution === 2160 ? ' (4K)' : ''}` : t('Belum memenuhi');
+export const videoSeconds = ms => Number.isFinite(ms) ? `${formatNumber(ms / 1000)} ${t('dtk')}` : '—';
+export const videoBufferLabel = sample => Number.isFinite(sample?.startupMs) ? `${sample.bufferCount} ${t('kali')} · ${videoSeconds(sample.bufferMs)}` : '—';
 export function formatVideoResultText(value) {
   const result = validateVideoResult(value);
-  if (!result) throw Error('Hasil video tidak lengkap.');
-  return ['KLERO by LuminVer · Video Test', `Waktu: ${formatDate(result.timestamp)}`, `Resolusi maksimal: ${videoResolutionLabel(result)}`, `Waktu muat: ${videoSeconds(result.sample?.startupMs)}`, `Buffering: ${videoBufferLabel(result.sample)}`, `Resolusi yang diukur: ${result.sample?.resolution}p`, `Lokasi perkiraan: ${locationLabel(result.location)}`, `Provider: ${providerLabel(result.provider)}`, `Jenis koneksi: ${networkLabel(result.network)}`].join('\n');
+  if (!result) throw Error(t('Hasil video tidak lengkap.'));
+  return ['KLERO by LuminVer · Video Test', `${t('Waktu:')} ${formatDate(result.timestamp)}`, `${t('Resolusi maksimal:')} ${videoResolutionLabel(result)}`, `${t('Waktu muat:')} ${videoSeconds(result.sample?.startupMs)}`, `Buffering: ${videoBufferLabel(result.sample)}`, `${t('Resolusi yang diukur:')} ${result.sample?.resolution}p`, `${t('Lokasi perkiraan:')} ${locationLabel(result.location)}`, `Provider: ${providerLabel(result.provider)}`, `${t('Jenis koneksi:')} ${networkLabel(result.network)}`].join('\n');
 }
 export const copyVideoResult = result => copyText(formatVideoResultText(result));

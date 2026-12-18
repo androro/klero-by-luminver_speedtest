@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { locationLabel } from './location-context.js';
 import { clearVideoHistory, copyVideoResult, loadVideoHistory, VIDEO_HISTORY_KEY, videoResolutionLabel, videoSeconds, videoBufferLabel } from './video-history.js';
 import './static-page.js';
@@ -37,7 +38,7 @@ function renderHistory(state) {
     dateCell.append(time);
     if (result.server?.platform === 'local') {
       const tag = document.createElement('small');
-      tag.textContent = ' · Lokal';
+      tag.textContent = t(' · Lokal');
       dateCell.append(tag);
     }
     row.append(dateCell);
@@ -47,12 +48,12 @@ function renderHistory(state) {
       if (name === 'download' || name === 'upload') cell.className = `table-${name}`;
       if (name === 'download' && result.details?.download?.byteBasis === 'decoded-body') {
         const basis = document.createElement('small');
-        basis.textContent = 'Download aplikasi';
+        basis.textContent = t('Download aplikasi');
         cell.append(document.createElement('br'), basis);
       }
       row.append(cell);
     }
-    for (const [key, value] of [['network', result.network ? networkLabel(result.network) : 'Tidak tercatat'], ['provider', result.provider ? providerLabel(result.provider) : 'Tidak tercatat']]) {
+    for (const [key, value] of [['network', result.network ? networkLabel(result.network) : t('Tidak tercatat')], ['provider', result.provider ? providerLabel(result.provider) : t('Tidak tercatat')]]) {
       const cell = document.createElement('td');
       cell.className = `history-${key}`;
       cell.textContent = value;
@@ -73,8 +74,8 @@ function renderHistory(state) {
     button.type = 'button';
     button.className = 'button button-quiet history-copy';
     button.dataset.copyId = result.id;
-    button.textContent = 'Salin';
-    button.setAttribute('aria-label', `Salin hasil ${formatDate(result.timestamp)}`);
+    button.textContent = t('Salin');
+    button.setAttribute('aria-label', `${t('Salin hasil')} ${formatDate(result.timestamp)}`);
     action.append(button);
     row.append(action);
     fragment.append(row);
@@ -86,7 +87,7 @@ $('history-body').addEventListener('click', async event => {
   const button = event.target.closest('[data-copy-id]');
   const result = button && history.find(item => item.id === button.dataset.copyId);
   if (!result) return;
-  try { await copyResult(result); showToast('Hasil riwayat berhasil disalin.'); }
+  try { await copyResult(result); showToast(t('Hasil riwayat berhasil disalin.')); }
   catch (error) { showToast(error.message); }
 }, listenerOptions);
 function renderVideoHistory(state) {
@@ -107,10 +108,10 @@ function renderVideoHistory(state) {
       const cell = document.createElement('td'); cell.textContent = text; cell.className = cls;
       row.append(cell);
     }
-    if (!result.resolution && result.sample) { const note = document.createElement('small'); note.textContent = `Diukur pada ${result.sample.resolution}p`; row.children[1].append(document.createElement('br'), note); }
+    if (!result.resolution && result.sample) { const note = document.createElement('small'); note.textContent = `${t('Diukur pada')} ${result.sample.resolution}p`; row.children[1].append(document.createElement('br'), note); }
     const action = document.createElement('td'); const button = document.createElement('button');
-    button.type = 'button'; button.className = 'button button-quiet history-copy'; button.dataset.videoCopyId = result.id; button.textContent = 'Salin';
-    button.setAttribute('aria-label', `Salin hasil video ${formatDate(result.timestamp)}`); action.append(button); row.append(action); fragment.append(row);
+    button.type = 'button'; button.className = 'button button-quiet history-copy'; button.dataset.videoCopyId = result.id; button.textContent = t('Salin');
+    button.setAttribute('aria-label', `${t('Salin hasil video')} ${formatDate(result.timestamp)}`); action.append(button); row.append(action); fragment.append(row);
   }
   $('video-history-body').replaceChildren(fragment);
 }
@@ -124,14 +125,14 @@ $('video-history-body').addEventListener('click', async event => {
   const button = event.target.closest('[data-video-copy-id]');
   const result = button && videoHistory.find(item => item.id === button.dataset.videoCopyId);
   if (!result) return;
-  try { await copyVideoResult(result); showToast('Hasil video berhasil disalin.'); }
+  try { await copyVideoResult(result); showToast(t('Hasil video berhasil disalin.')); }
   catch (error) { showToast(error.message); }
 }, listenerOptions);
 $('clear-history').addEventListener('click', () => {
   const state = clearHistory();
   const video = clearVideoHistory();
   renderAll(state, video);
-  showToast([state.warning, video.warning].filter(Boolean).join(' ') || 'Riwayat speedtest dan video dihapus.');
+  showToast([state.warning, video.warning].filter(Boolean).join(' ') || t('Riwayat speedtest dan video dihapus.'));
 }, listenerOptions);
 window.addEventListener('storage', event => { if (event.key === HISTORY_KEY || event.key === VIDEO_HISTORY_KEY || event.key === null) renderAll(); }, listenerOptions);
 window.addEventListener('pageshow', () => renderAll(), listenerOptions);

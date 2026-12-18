@@ -1,15 +1,16 @@
+import { t, locale } from './i18n.js';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const PHASE_LABELS = Object.freeze({
-  idle: 'Kecepatan koneksi',
-  initializing: 'Menyiapkan pengujian',
+  idle: t('Kecepatan koneksi'),
+  initializing: t('Menyiapkan pengujian'),
   ping: 'Ping',
   jitter: 'Jitter',
   download: 'Download',
   upload: 'Upload',
-  finalizing: 'Menyiapkan hasil',
-  completed: 'Pengujian selesai',
-  cancelled: 'Dibatalkan',
-  error: 'Terhenti',
+  finalizing: t('Menyiapkan hasil'),
+  completed: t('Pengujian selesai'),
+  cancelled: t('Dibatalkan'),
+  error: t('Terhenti'),
 });
 
 function ceiling(value) {
@@ -75,20 +76,20 @@ export class Gauge {
   setValue(value) {
     if (this.destroyed) return;
     const measured = typeof value === 'number' && Number.isFinite(value) && value >= 0;
-    const shown = measured ? new Intl.NumberFormat('id-ID', {
+    const shown = measured ? new Intl.NumberFormat(locale, {
       minimumFractionDigits: value >= 1000 ? 0 : value < 0.1 ? 3 : value < 10 ? 2 : 1,
       maximumFractionDigits: value >= 1000 ? 0 : value < 0.1 ? 3 : value < 10 ? 2 : 1,
     }).format(value) : '—';
     this.valueElement.textContent = shown;
     this.valueElement.classList.toggle('is-long', shown.length >= 7);
     this.svg.setAttribute('aria-label', measured
-      ? `${PHASE_LABELS[this.phase] || 'Kecepatan'}: ${shown} ${this.unitElement.textContent}`
-      : 'Speedometer. Belum ada pengukuran.');
+      ? `${PHASE_LABELS[this.phase] || t('Kecepatan')}: ${shown} ${this.unitElement.textContent}`
+      : t('Speedometer. Belum ada pengukuran.'));
     this.limit = measured ? (this.hasMeasurement ? Math.max(this.limit, ceiling(value * 1.05)) : ceiling(value * 1.05)) : 100;
     this.hasMeasurement = measured;
     this.scaleElements.forEach((element, index) => {
       const tick = this.limit * (index + 1) / 4;
-      element.textContent = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(tick);
+      element.textContent = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(tick);
     });
     this.target = measured ? Math.min(100, value / this.limit * 100) : 0;
     this.root.classList.toggle('has-reading', measured && value > 0);

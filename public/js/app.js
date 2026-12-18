@@ -1,3 +1,4 @@
+import { t, english, locale, translateNote } from './i18n.js';
 import { locationLabel } from './location-context.js';
 import { detectNetwork, networkPresentation, loadNetworkPreference, saveNetworkPreference } from './network-context.js';
 import { renderQuality } from './quality.js';
@@ -16,16 +17,16 @@ const graph = new LiveGraph($('live-graph'));
 const lifetime = new AbortController();
 const listenerOptions = { signal: lifetime.signal };
 const phases = {
-  idle: ['Siap', 'Siap mengukur', 'Tekan GO untuk memulai'],
-  initializing: ['Persiapan', 'Menyiapkan pengujian', ''],
-  ping: ['Ping', 'Mengukur ping', ''],
-  jitter: ['Jitter', 'Mengukur jitter', ''],
-  download: ['Download', 'Mengukur download', ''],
-  upload: ['Upload', 'Mengukur upload', ''],
-  finalizing: ['Ringkasan', 'Menyiapkan hasil', ''],
-  completed: ['Selesai', 'Pengujian selesai', ''],
-  cancelled: ['Dibatalkan', 'Pengujian dibatalkan', 'Silakan coba lagi'],
-  error: ['Terhenti', 'Pengujian tidak selesai', 'Silakan coba lagi'],
+  idle: [t('Siap'), t('Siap mengukur'), t('Tekan GO untuk memulai')],
+  initializing: [t('Persiapan'), t('Menyiapkan pengujian'), ''],
+  ping: ['Ping', t('Mengukur ping'), ''],
+  jitter: ['Jitter', t('Mengukur jitter'), ''],
+  download: ['Download', t('Mengukur download'), ''],
+  upload: ['Upload', t('Mengukur upload'), ''],
+  finalizing: [t('Ringkasan'), t('Menyiapkan hasil'), ''],
+  completed: [t('Selesai'), t('Pengujian selesai'), ''],
+  cancelled: [t('Dibatalkan'), t('Pengujian dibatalkan'), t('Silakan coba lagi')],
+  error: [t('Terhenti'), t('Pengujian tidak selesai'), t('Silakan coba lagi')],
 };
 let currentResult = null;
 let sessionNetwork = null;
@@ -36,7 +37,7 @@ let lastState = 'idle';
 let infoNotes = [];
 let startPending = false;
 let downloadByteBasis = null;
-const byteCount = new Intl.NumberFormat('id-ID');
+const byteCount = new Intl.NumberFormat(locale);
 
 const profileSelect = $('test-profile');
 function updateBudget() {
@@ -49,18 +50,18 @@ updateBudget();
 function setDownloadBasis(byteBasis) {
   downloadByteBasis = ['encoded-body', 'decoded-body'].includes(byteBasis) ? byteBasis : null;
   const applicationThroughput = downloadByteBasis === 'decoded-body';
-  $('download-label').textContent = applicationThroughput ? 'Download aplikasi' : 'Download';
-  $('download-legend').textContent = applicationThroughput ? 'Download aplikasi' : 'Download';
+  $('download-label').textContent = applicationThroughput ? t('Download aplikasi') : 'Download';
+  $('download-legend').textContent = applicationThroughput ? t('Download aplikasi') : 'Download';
   $('download-card').title = applicationThroughput
-    ? 'Throughput aplikasi: seluruh fase dihitung dari byte payload setelah dekompresi.'
-    : downloadByteBasis ? 'Throughput body HTTP: byte sebelum dekompresi, tanpa header atau overhead transport.' : '';
-  $('graph-description').textContent = `Sumbu horizontal menunjukkan waktu sejak pengujian dimulai dalam detik. Sumbu vertikal menunjukkan Mbps rata-rata berjalan sejak transfer terukur pertama pada setiap fase. Download berwarna hijau dan upload berwarna ungu. Pemanasan tidak masuk hasil. ${applicationThroughput ? 'Download memakai payload setelah dekompresi. Titik dengan basis sebelumnya telah dihapus.' : 'Download memakai ukuran body HTTP yang terukur.'} File download terkompresi menghasilkan titik setelah selesai. Upload memakai progres byte yang dilaporkan browser jika tersedia (sementara), dengan titik akhir berdasarkan ACK server. Tanpa progres browser, titik upload hanya muncul setelah ACK.`;
+    ? t('Throughput aplikasi: seluruh fase dihitung dari byte payload setelah dekompresi.')
+    : downloadByteBasis ? t('Throughput body HTTP: byte sebelum dekompresi, tanpa header atau overhead transport.') : '';
+  $('graph-description').textContent = english ? t('graph') + ' ' + (applicationThroughput ? t('Download memakai payload setelah dekompresi. Titik dengan basis sebelumnya telah dihapus.') : t('Download memakai ukuran body HTTP yang terukur.')) : `Sumbu horizontal menunjukkan waktu sejak pengujian dimulai dalam detik. Sumbu vertikal menunjukkan Mbps rata-rata berjalan sejak transfer terukur pertama pada setiap fase. Download berwarna hijau dan upload berwarna ungu. Pemanasan tidak masuk hasil. ${applicationThroughput ? t('Download memakai payload setelah dekompresi. Titik dengan basis sebelumnya telah dihapus.') : t('Download memakai ukuran body HTTP yang terukur.')} File download terkompresi menghasilkan titik setelah selesai. Upload memakai progres byte yang dilaporkan browser jika tersedia (sementara), dengan titik akhir berdasarkan ACK server. Tanpa progres browser, titik upload hanya muncul setelah ACK.`;
 }
 
 function renderDiagnostics(result) {
   const phaseCards = document.createDocumentFragment();
   const requestRows = document.createDocumentFragment();
-  const stops = { duration: 'Target durasi', 'data-budget': 'Batas payload', 'request-budget': 'Batas jumlah request' };
+  const stops = { duration: t('Target durasi'), 'data-budget': t('Batas payload'), 'request-budget': t('Batas jumlah request') };
   for (const phase of ['download', 'upload']) {
     const detail = result.details[phase];
     const label = phase === 'download' ? 'Download' : 'Upload';
@@ -71,18 +72,18 @@ function renderDiagnostics(result) {
     heading.textContent = label;
     const data = document.createElement('dl');
     const values = [
-      ['Latency saat transfer', Number.isFinite(result.details.loadedLatency?.[phase]?.value) ? `${formatNumber(result.details.loadedLatency[phase].value)} ms (${result.details.loadedLatency[phase].samples.length} sampel)` : 'Sampel belum cukup'],
-      ['Interval terukur', `${formatNumber(detail.durationMs / 1000)} s`],
-      ['Byte dalam hasil', `${byteCount.format(detail.bytes)} B`],
-      ['Request terukur', String(detail.requests)],
-      ['Puncak bersamaan', `${detail.concurrencyPeak} request`],
-      ['Rata-rata request aktif', formatNumber(transferActivity(detail).averageActive)],
-      ['Waktu tanpa request aktif', `${formatNumber(transferActivity(detail).idleMs / 1000)} s`],
-      ['Rata-rata payload per request', formatBytes(transferActivity(detail).meanPayloadBytes)],
-      ['Jumlah durasi request', `${formatNumber(detail.requestDurationSumMs / 1000)} s · bukan pembagi Mbps`],
-      ['Pemanasan (di luar hasil)', warmup.requests ? `${formatBytes(warmup.bytes)} / ${formatNumber(warmup.durationMs / 1000)} s` : 'Tidak dijalankan'],
-      ['Payload termasuk pemanasan', formatBytes(detail.totalTransferredBytes)],
-      ['Berhenti karena', stops[detail.stopReason] || detail.stopReason || 'Tidak tersedia'],
+      [t('Latency saat transfer'), Number.isFinite(result.details.loadedLatency?.[phase]?.value) ? `${formatNumber(result.details.loadedLatency[phase].value)} ms (${result.details.loadedLatency[phase].samples.length} ${t('sampel')})` : t('Sampel belum cukup')],
+      [t('Interval terukur'), `${formatNumber(detail.durationMs / 1000)} s`],
+      [t('Byte dalam hasil'), `${byteCount.format(detail.bytes)} B`],
+      [t('Request terukur'), String(detail.requests)],
+      [t('Puncak bersamaan'), `${detail.concurrencyPeak} request`],
+      [t('Rata-rata request aktif'), formatNumber(transferActivity(detail).averageActive)],
+      [t('Waktu tanpa request aktif'), `${formatNumber(transferActivity(detail).idleMs / 1000)} s`],
+      [t('Rata-rata payload per request'), formatBytes(transferActivity(detail).meanPayloadBytes)],
+      [t('Jumlah durasi request'), `${formatNumber(detail.requestDurationSumMs / 1000)} s · ${t('bukan pembagi Mbps')}`],
+      [t('Pemanasan (di luar hasil)'), warmup.requests ? `${formatBytes(warmup.bytes)} / ${formatNumber(warmup.durationMs / 1000)} s` : t('Tidak dijalankan')],
+      [t('Payload termasuk pemanasan'), formatBytes(detail.totalTransferredBytes)],
+      [t('Berhenti karena'), stops[detail.stopReason] || detail.stopReason || t('Tidak tersedia')],
     ];
     for (const [name, value] of values) {
       const term = document.createElement('dt');
@@ -95,7 +96,7 @@ function renderDiagnostics(result) {
     if (detail.concurrencyTimeline?.length) {
       const timeline = document.createElement('p');
       timeline.className = 'diagnostics-timeline';
-      timeline.textContent = `Batas request aktif: ${detail.concurrencyTimeline.map(point => `${formatNumber(point.atMs / 1000)} s → ${point.concurrency}`).join(' · ')}.`;
+      timeline.textContent = `${t('Batas request aktif:')} ${detail.concurrencyTimeline.map(point => `${formatNumber(point.atMs / 1000)} s → ${point.concurrency}`).join(' · ')}.`;
       card.append(timeline);
     }
     phaseCards.append(card);
@@ -105,9 +106,9 @@ function renderDiagnostics(result) {
         const row = document.createElement('tr');
         if (stage === 'warmup') row.className = 'is-warmup';
         const decoded = phase === 'download' && (stage === 'warmup' ? transfer.byteSource === 'decoded-fallback' : detail.byteBasis === 'decoded-body');
-        const basis = phase === 'upload' ? 'ACK server' : `${decoded ? 'Payload setelah dekompresi' : 'Body HTTP'} / ${transfer.contentEncoding}`;
+        const basis = phase === 'upload' ? t('ACK server') : `${decoded ? t('Payload setelah dekompresi') : t('Body HTTP')} / ${transfer.contentEncoding}`;
         const cells = [
-          label, stage === 'warmup' ? 'Pemanasan' : 'Terukur', String(transfer.requestId),
+          label, stage === 'warmup' ? t('Pemanasan') : t('Terukur'), String(transfer.requestId),
           byteCount.format(transfer.bytes), byteCount.format(transfer.decodedBytes ?? transfer.bytes),
           formatNumber(transfer.startMs / 1000), formatNumber(transfer.endMs / 1000),
           formatNumber(transfer.durationMs), formatNumber(transfer.headersMs),
@@ -136,11 +137,11 @@ function showToast(message) {
 
 function setConnectionStatus() {
   const offline = navigator.onLine === false;
-  $('connection-status').textContent = offline ? 'Perangkat offline' : 'Perangkat online';
-  $('connection-status').title = 'Status koneksi perangkat';
+  $('connection-status').textContent = offline ? t('Perangkat offline') : t('Perangkat online');
+  $('connection-status').title = t('Status koneksi perangkat');
   $('connection-status').parentElement.classList.toggle('is-offline', offline);
   if (!controller.running && !startPending) $('start-test').disabled = offline;
-  if (offline && controller.running) controller.cancel('Koneksi perangkat terputus. Pengujian dibatalkan.');
+  if (offline && controller.running) controller.cancel(t('Koneksi perangkat terputus. Pengujian dibatalkan.'));
 }
 
 // Reveal measurement surfaces only when a test is active or has completed.
@@ -178,13 +179,13 @@ function resetTest() {
   }
   for (const phase of ['download', 'upload']) {
     $(`${phase}-latency-value`).textContent = '—';
-    $(`${phase}-latency-value`).parentElement.title = 'Belum diukur';
+    $(`${phase}-latency-value`).parentElement.title = t('Belum diukur');
   }
   $('diagnostics-notes').hidden = true;
   $('diagnostics-notes').textContent = '';
   // Keep the preview visible while Initialize refreshes current connection metadata.
   $('test-time').textContent = formatDate(new Date().toISOString());
-  $('graph-status').textContent = 'Belum ada pengujian';
+  $('graph-status').textContent = t('Belum ada pengujian');
   setDownloadBasis(null);
   $('upload-legend').textContent = 'Upload';
   gauge.reset();
@@ -198,7 +199,7 @@ function setState({ state, progress }) {
   $('phase-label').textContent = label;
   $('progress-bar').value = progress;
   document.querySelector('.test-layout').dataset.testState = state;
-  $('progress-bar').setAttribute('aria-valuetext', `Tahap ${label}; persentase menunjukkan tahapan, bukan estimasi waktu.`);
+  $('progress-bar').setAttribute('aria-valuetext', `${t('Tahap')} ${label}; ${t('persentase menunjukkan tahapan, bukan estimasi waktu.')}`);
   if (changed) {
     $('test-status').textContent = status;
     $('test-detail').textContent = detail;
@@ -220,7 +221,7 @@ function setState({ state, progress }) {
   document.querySelector('.test-layout').setAttribute('aria-busy', String(running));
   const graphLive = running && ['download', 'upload'].includes(state);
   document.querySelector('.graph-panel').classList.toggle('is-live', graphLive);
-  $('graph-live-label').textContent = graphLive ? 'Live' : state === 'completed' ? 'Selesai' : ['cancelled', 'error'].includes(state) ? 'Terhenti' : 'Siap';
+  $('graph-live-label').textContent = graphLive ? 'Live' : state === 'completed' ? t('Selesai') : ['cancelled', 'error'].includes(state) ? t('Terhenti') : t('Siap');
   for (const name of ['download', 'upload', 'ping', 'jitter']) {
     $(`${name}-card`).classList.toggle('is-active', state === name);
   }
@@ -229,9 +230,9 @@ function setState({ state, progress }) {
     element.classList.toggle('is-active', running && index === stageOrder[state]);
     element.classList.toggle('is-complete', (stageOrder[state] ?? -1) > index);
   });
-  if (state === 'download' || state === 'upload') $('graph-status').textContent = 'Pengujian berlangsung';
+  if (state === 'download' || state === 'upload') $('graph-status').textContent = t('Pengujian berlangsung');
   if (state === 'cancelled' || state === 'error') {
-    $('graph-status').textContent = 'Pengujian tidak selesai';
+    $('graph-status').textContent = t('Pengujian tidak selesai');
     for (const name of ['download', 'upload', 'ping', 'jitter', 'download-latency', 'upload-latency']) {
       $(`${name}-value`).textContent = '—';
     }
@@ -240,10 +241,10 @@ function setState({ state, progress }) {
 }
 
 function publicError(error) {
-  if (error?.code === 'RATE_LIMIT' || error?.code === 'BUSY') return 'Terlalu banyak pengujian. Tunggu sebentar, lalu coba lagi.';
-  if (error?.code === 'TIMEOUT') return 'Tidak ada respons selama beberapa saat. Periksa koneksi atau coba lagi.';
-  if (error?.code === 'SESSION_TIMEOUT') return 'Tes mencapai batas 10 menit. Coba profil Hemat.';
-  return 'Pengujian gagal. Periksa koneksi internet, lalu coba lagi.';
+  if (error?.code === 'RATE_LIMIT' || error?.code === 'BUSY') return t('Terlalu banyak pengujian. Tunggu sebentar, lalu coba lagi.');
+  if (error?.code === 'TIMEOUT') return t('Tidak ada respons selama beberapa saat. Periksa koneksi atau coba lagi.');
+  if (error?.code === 'SESSION_TIMEOUT') return t('Tes mencapai batas 10 menit. Coba profil Hemat.');
+  return t('Pengujian gagal. Periksa koneksi internet, lalu coba lagi.');
 }
 
 async function startTest() {
@@ -265,7 +266,7 @@ async function startTest() {
       await navigator.locks.request('lumin-speedtest:measurement', { ifAvailable: true }, async lock => {
         if (!lock) {
           setState({ state: 'error', progress: 0 });
-          $('error-message').textContent = 'KLERO sedang berjalan di tab lain. Tunggu hingga selesai, lalu coba lagi.';
+          $('error-message').textContent = t('KLERO sedang berjalan di tab lain. Tunggu hingga selesai, lalu coba lagi.');
           $('error-notice').hidden = false;
           return;
         }
@@ -278,7 +279,7 @@ async function startTest() {
     }
   } catch (error) {
     $('error-message').textContent = publicError(error);
-    $('error-message').title = error.message || '';
+    $('error-message').title = translateNote(error.message) || '';
     $('error-notice').hidden = false;
   } finally {
     startPending = false;
@@ -297,9 +298,9 @@ controller.addEventListener('statechange', event => setState(event.detail), list
 controller.addEventListener('throughputwarmup', ({ detail }) => {
   if (detail.state === 'started') {
     gauge.setValue(null);
-    $('test-status').textContent = `Menyiapkan ${detail.phase}`;
+    $('test-status').textContent = `${t('Menyiapkan')} ${detail.phase}`;
   } else {
-    $('test-status').textContent = `Mengukur ${detail.phase}`;
+    $('test-status').textContent = `${t('Mengukur')} ${detail.phase}`;
   }
 }, listenerOptions);
 function renderConnectionInfo(detail) {
@@ -312,7 +313,7 @@ function renderConnectionInfo(detail) {
   $('ip-value').textContent = view.ip;
   $('location-value').textContent = view.location;
   $('server-value').textContent = view.server;
-  $('server-value').title = 'Ping dan upload menuju server ini. Download memakai file statis yang dapat dilayani dari edge CDN berbeda.';
+  $('server-value').title = t('Ping dan upload menuju server ini. Download memakai file statis yang dapat dilayani dari edge CDN berbeda.');
   updateNetworkPreview();
 }
 function renderConnectionStatus(message) {
@@ -326,15 +327,15 @@ function renderConnectionStatus(message) {
 }
 const connectionPreview = createConnectionPreview({
   load: fetchConnectionInfo,
-  onLoading: () => renderConnectionStatus('Memeriksa…'),
+  onLoading: () => renderConnectionStatus(t('Memeriksa…')),
   onInfo: renderConnectionInfo,
-  onError: () => renderConnectionStatus('Tidak tersedia'),
+  onError: () => renderConnectionStatus(t('Tidak tersedia')),
 });
 function refreshConnectionPreview() {
   if (lifetime.signal.aborted || controller.running || startPending) return;
   if (navigator.onLine === false) {
     void connectionPreview.cancel();
-    renderConnectionStatus('Perangkat offline');
+    renderConnectionStatus(t('Perangkat offline'));
     return;
   }
   void connectionPreview.refresh();
@@ -343,13 +344,13 @@ controller.addEventListener('info', ({ detail }) => {
   sessionNetwork = detail.network;
   renderNetwork(sessionNetwork);
   if (navigator.onLine !== false) renderConnectionInfo(detail);
-  if (detail.server.platform === 'local') infoNotes.push('Tes lokal mengukur jalur ke server development; deploy ke Vercel untuk menguji melalui internet.');
+  if (detail.server.platform === 'local') infoNotes.push(t('Tes lokal mengukur jalur ke server development; deploy ke Vercel untuk menguji melalui internet.'));
 }, listenerOptions);
 controller.addEventListener('warning', ({ detail }) => { infoNotes.push(detail.message); }, listenerOptions);
 controller.addEventListener('loadedlatency', ({ detail }) => {
   const element = $(`${detail.phase}-latency-value`);
   element.textContent = formatNumber(detail.latency?.value);
-  element.parentElement.title = detail.latency?.value != null ? 'Waktu respons saat transfer berlangsung' : 'Sampel belum cukup';
+  element.parentElement.title = detail.latency?.value != null ? t('Waktu respons saat transfer berlangsung') : t('Sampel belum cukup');
 }, listenerOptions);
 controller.addEventListener('metric', ({ detail }) => {
   const { name, value, details } = detail;
@@ -357,7 +358,7 @@ controller.addEventListener('metric', ({ detail }) => {
   $(`${name}-value`).textContent = formatted;
   $(`${name}-value`).classList.toggle('is-long', formatted.length > 7);
   if (name === 'download') setDownloadBasis(details.byteBasis);
-  if (name === 'upload') $('upload-value').title = details.provisional ? 'Perkiraan sementara; hasil akhir setelah pengujian selesai' : 'Hasil akhir upload';
+  if (name === 'upload') $('upload-value').title = details.provisional ? t('Perkiraan sementara; hasil akhir setelah pengujian selesai') : t('Hasil akhir upload');
   if (name === 'ping' || name === 'jitter' || (!details.provisional && controller.state === name)) gauge.setValue(value);
 }, listenerOptions);
 controller.addEventListener('sample', ({ detail }) => {
@@ -367,38 +368,38 @@ controller.addEventListener('sample', ({ detail }) => {
   }
   gauge.setValue(detail.mbps);
   graph.addPoint(detail);
-  $('graph-status').textContent = 'Pengujian berlangsung';
+  $('graph-status').textContent = t('Pengujian berlangsung');
 }, listenerOptions);
 controller.addEventListener('failure', ({ detail }) => {
   $('error-message').textContent = publicError(detail.error);
-  $('error-message').title = detail.error.message;
+  $('error-message').title = translateNote(detail.error.message);
   $('error-notice').hidden = false;
-  if ($('ip-value').textContent === 'Memeriksa…') $('ip-value').textContent = 'Tidak tersedia';
-  if ($('server-value').textContent === 'Memeriksa…') $('server-value').textContent = 'Tidak tersedia';
+  if ($('ip-value').textContent === t('Memeriksa…')) $('ip-value').textContent = t('Tidak tersedia');
+  if ($('server-value').textContent === t('Memeriksa…')) $('server-value').textContent = t('Tidak tersedia');
 }, listenerOptions);
 controller.addEventListener('complete', ({ detail }) => {
   currentResult = detail.result;
   // Include local-test context in copied/history results, without saving client IP.
-  if (currentResult.server.platform === 'local') currentResult.notes.unshift(infoNotes.find(note => note.startsWith('Tes lokal')));
+  if (currentResult.server.platform === 'local') currentResult.notes.unshift(infoNotes.find(note => note.startsWith(t('Tes lokal'))));
   currentResult.notes = currentResult.notes.filter(Boolean);
   gauge.setPhase('completed');
   gauge.setValue(currentResult.download);
   const { download } = currentResult.details;
   const duration = formatNumber(currentResult.details.elapsedMs / 1000);
   $('test-detail').hidden = true;
-  $('graph-status').textContent = 'Pengujian selesai';
-  $('summary-title').textContent = 'Pengujian selesai';
-  $('summary-detail').textContent = `Selesai dalam ${duration} detik. Hasil tersimpan di browser.`;
-  if (download.byteBasis === 'decoded-body') $('summary-detail').textContent += ' Hasil download berdasarkan data yang diterima aplikasi.';
-  if (currentResult.details.download.shortMeasurement || currentResult.details.upload.shortMeasurement) $('summary-detail').textContent += ' Tes berlangsung singkat; hasil dapat kurang stabil.';
-  if (currentResult.server.platform === 'local') $('summary-detail').textContent += ' Ini adalah pengujian lokal.';
-  $('diagnostics-notes').textContent = currentResult.notes.join(' ');
+  $('graph-status').textContent = t('Pengujian selesai');
+  $('summary-title').textContent = t('Pengujian selesai');
+  $('summary-detail').textContent = `${t('Selesai dalam')} ${duration} ${t('detik. Hasil tersimpan di browser.')}`;
+  if (download.byteBasis === 'decoded-body') $('summary-detail').textContent += t(' Hasil download berdasarkan data yang diterima aplikasi.');
+  if (currentResult.details.download.shortMeasurement || currentResult.details.upload.shortMeasurement) $('summary-detail').textContent += t(' Tes berlangsung singkat; hasil dapat kurang stabil.');
+  if (currentResult.server.platform === 'local') $('summary-detail').textContent += t(' Ini adalah pengujian lokal.');
+  $('diagnostics-notes').textContent = currentResult.notes.map(translateNote).join(' ');
   $('diagnostics-notes').hidden = !currentResult.notes.length;
   $('result-summary').hidden = false;
   $('copy-result').disabled = false;
   renderDiagnostics(currentResult);
   renderQuality($('connection-quality'), currentResult);
-  $('location-value').textContent = locationLabel(currentResult.location, 'Tidak tersedia');
+  $('location-value').textContent = locationLabel(currentResult.location, t('Tidak tersedia'));
   const saved = saveResult(currentResult);
   if (saved.warning) { $('summary-detail').textContent = saved.warning; showToast(saved.warning); }
 }, listenerOptions);
@@ -411,18 +412,18 @@ $('test-again').addEventListener('click', () => {
 $('cancel-test').addEventListener('click', () => {
   if (controller.cancel()) {
     $('cancel-test').disabled = true;
-    $('test-status').textContent = 'Menghentikan transfer…';
+    $('test-status').textContent = t('Menghentikan transfer…');
     $('test-detail').hidden = true;
   }
 }, listenerOptions);
 $('copy-result').addEventListener('click', async () => {
   if (!currentResult) return;
-  try { await copyResult(currentResult); showToast('Hasil berhasil disalin.'); }
+  try { await copyResult(currentResult); showToast(t('Hasil berhasil disalin.')); }
   catch (error) { showToast(error.message); }
 }, listenerOptions);
 $('copy-diagnostics').addEventListener('click', async () => {
   if (!currentResult) return;
-  try { await copyDiagnostics(currentResult); showToast('Rincian transfer berhasil disalin tanpa IP atau payload.'); }
+  try { await copyDiagnostics(currentResult); showToast(t('Rincian transfer berhasil disalin tanpa IP atau payload.')); }
   catch (error) { showToast(error.message); }
 }, listenerOptions);
 window.addEventListener('online', () => {
@@ -431,15 +432,15 @@ window.addEventListener('online', () => {
 }, listenerOptions);
 window.addEventListener('offline', () => {
   void connectionPreview.cancel();
-  renderConnectionStatus('Perangkat offline');
+  renderConnectionStatus(t('Perangkat offline'));
   setConnectionStatus();
 }, listenerOptions);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && controller.running) controller.cancel('Tab menjadi tidak aktif. Ulangi pengujian di tab aktif agar waktu pengukuran konsisten.');
+  if (document.hidden && controller.running) controller.cancel(t('Tab menjadi tidak aktif. Ulangi pengujian di tab aktif agar waktu pengukuran konsisten.'));
 }, listenerOptions);
 window.addEventListener('pagehide', event => {
   void connectionPreview.cancel();
-  controller.cancel('Halaman ditutup.');
+  controller.cancel(t('Halaman ditutup.'));
   clearTimeout(toastTimer);
   if (!event.persisted) {
     gauge.destroy(); graph.destroy(); lifetime.abort();
@@ -491,7 +492,7 @@ $('network-select').addEventListener('change', () => {
   updateNetworkPreview();
   closeNetworkEditor();
   if (!$('network-edit').hidden) $('network-edit').focus({ preventScroll: true });
-  if (!persisted) showToast('Pilihan berlaku untuk halaman ini saja.');
+  if (!persisted) showToast(t('Pilihan berlaku untuk halaman ini saja.'));
 }, listenerOptions);
 $('network-select').addEventListener('keydown', event => {
   if (event.key === 'Escape') { closeNetworkEditor(); $('network-edit').focus(); }

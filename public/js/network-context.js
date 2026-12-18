@@ -1,5 +1,6 @@
-const labels = { wifi: 'Wi-Fi', ethernet: 'LAN (Ethernet)', cellular: 'Seluler', unknown: 'Belum dipilih' };
-const categories = { mobile: 'Operator seluler', broadband: 'Broadband', mixed: 'Seluler / broadband' };
+import { t } from './i18n.js';
+const labels = { wifi: 'Wi-Fi', ethernet: 'LAN (Ethernet)', cellular: t('Seluler'), unknown: t('Belum dipilih') };
+const categories = { mobile: t('Operator seluler'), broadband: 'Broadband', mixed: t('Seluler / broadband') };
 const known = value => ['wifi', 'ethernet', 'cellular'].includes(value);
 const validCategory = value => typeof value === 'string' && Object.hasOwn(categories, value);
 export const NETWORK_PREFERENCE_KEY = 'klero:network-preference:v1';
@@ -56,13 +57,13 @@ export function networkPresentation(value) {
   const { type, source, category } = sanitizeNetwork(value);
   return {
     label: source === 'provider' ? categories[category] : labels[type],
-    hint: source === 'manual' ? 'Pilihan manual' : source === 'browser' ? 'Terdeteksi otomatis' : source === 'provider' ? 'Perkiraan dari provider' : 'Pilih jenis koneksi',
+    hint: source === 'manual' ? t('Pilihan manual') : source === 'browser' ? t('Terdeteksi otomatis') : source === 'provider' ? t('Perkiraan dari provider') : t('Pilih jenis koneksi'),
   };
 }
 export function networkLabel(value) {
   const { type, source, category } = sanitizeNetwork(value);
-  if (source === 'provider') return `${categories[category]} · estimasi provider`;
-  return `${labels[type]}${source === 'manual' ? ' · manual' : source === 'browser' ? ' · otomatis' : ''}`;
+  if (source === 'provider') return `${categories[category]} · ${t('estimasi provider')}`;
+  return `${labels[type]}${source === 'manual' ? ' · manual' : source === 'browser' ? t(' · otomatis') : ''}`;
 }
 export function providerSnapshot(client) {
   if (client?.lookupStatus !== 'ok') return { name: null, asn: null };
@@ -77,5 +78,5 @@ export function sanitizeProvider(value) {
 }
 export function providerLabel(value) {
   const { name, asn } = sanitizeProvider(value);
-  return [name, asn].filter(Boolean).join(' · ') || 'Tidak terdeteksi';
+  return [name, asn].filter(Boolean).join(' · ') || t('Tidak terdeteksi');
 }

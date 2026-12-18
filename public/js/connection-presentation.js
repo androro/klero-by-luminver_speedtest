@@ -1,3 +1,4 @@
+import { t, locale } from './i18n.js';
 // Keep all connection cards visible, including when lookup fails.
 export function connectionPresentation({ client = {}, server = {} } = {}) {
   const provider = client.isp || client.asn || '';
@@ -6,14 +7,14 @@ export function connectionPresentation({ client = {}, server = {} } = {}) {
   const location = client.location;
   const code = location?.countryCode;
   let countryName = null;
-  if (/^[A-Z]{2}$/.test(code || '')) { try { countryName = new Intl.DisplayNames(['id'], { type: 'region' }).of(code); } catch { countryName = code; } }
+  if (/^[A-Z]{2}$/.test(code || '')) { try { countryName = new Intl.DisplayNames([locale], { type: 'region' }).of(code); } catch { countryName = code; } }
   return {
     hasProvider: true,
-    provider: detected ? provider : 'Tidak terdeteksi',
+    provider: detected ? provider : t('Tidak terdeteksi'),
     providerMeta,
-    location: client.ip ? [location?.city || location?.region, countryName || client.country].filter(Boolean).join(', ') || 'Tidak tersedia' : 'Tidak tersedia',
-    ip: client.ip || 'Tidak terdeteksi',
-    server: server.platform === 'local' ? 'Server lokal · development' : server.platform === 'vercel'
-      ? `${server.name}${server.region ? ` · ${server.region}` : ''}` : 'Tidak terdeteksi',
+    location: client.ip ? [location?.city || location?.region, countryName || client.country].filter(Boolean).join(', ') || t('Tidak tersedia') : t('Tidak tersedia'),
+    ip: client.ip || t('Tidak terdeteksi'),
+    server: server.platform === 'local' ? t('Server lokal · development') : server.platform === 'vercel'
+      ? `${server.name}${server.region ? ` · ${server.region}` : ''}` : t('Tidak terdeteksi'),
   };
 }

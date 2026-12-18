@@ -1,3 +1,4 @@
+import { t, locale } from './i18n.js';
 // Store only approximate locality labels, never the IP or coordinates.
 function locality(value, max = 100) {
   if (typeof value !== 'string') return null;
@@ -17,12 +18,12 @@ export function locationSnapshot(client) {
   if (!client?.ip) return null;
   return sanitizeLocation({ ...client.location, country: client.country, source: 'vercel-ip' === client.location?.source ? 'vercel-ip' : 'provider-country' });
 }
-export function locationLabel(value, fallback = 'Tidak tercatat') {
+export function locationLabel(value, fallback = t('Tidak tercatat')) {
   const location = sanitizeLocation(value);
   if (!location) return fallback;
   let country = location.country;
   if (location.countryCode) {
-    try { country = new Intl.DisplayNames(['id'], { type: 'region' }).of(location.countryCode) || country; }
+    try { country = new Intl.DisplayNames([locale], { type: 'region' }).of(location.countryCode) || country; }
     catch { country ||= location.countryCode; }
   }
   return [location.city || location.region, country].filter(Boolean).join(', ') || fallback;

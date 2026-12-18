@@ -1,3 +1,4 @@
+import { t, locale } from './i18n.js';
 import { fetchConnectionInfo } from './speedtest.js';
 import { locationSnapshot, locationLabel } from './location-context.js';
 import { detectNetwork, loadNetworkPreference, saveNetworkPreference, networkPresentation, providerSnapshot } from './network-context.js';
@@ -13,7 +14,7 @@ const layout = document.querySelector('.test-layout');
 const steps = [...document.querySelectorAll('[data-video-step]')];
 let active = null, latestResult = null, previewClient = null;
 let selection = loadNetworkPreference();
-const seconds = ms => Number.isFinite(ms) ? `${(ms / 1000).toLocaleString('id-ID', {maximumFractionDigits: 2})} dtk` : '—';
+const seconds = ms => Number.isFinite(ms) ? `${(ms / 1000).toLocaleString(locale, {maximumFractionDigits: 2})} ${t('dtk')}` : '—';
 function closeEditor() {
   $('network-select').hidden = true;
   $('network-edit').setAttribute('aria-expanded', 'false');
@@ -37,12 +38,12 @@ function renderInfoStatus(message) {
   $('provider-meta').textContent = '';
   renderNetwork();
 }
-const preview = createConnectionPreview({load:fetchConnectionInfo,onLoading:()=>renderInfoStatus('Memeriksa…'),onInfo:renderInfo,onError:()=>renderInfoStatus('Tidak tersedia')});
+const preview = createConnectionPreview({load:fetchConnectionInfo,onLoading:()=>renderInfoStatus(t('Memeriksa…')),onInfo:renderInfo,onError:()=>renderInfoStatus(t('Tidak tersedia'))});
 function refreshPreview() {
   if (active) return;
   $('video-start').disabled = navigator.onLine === false;
   $('video-again').disabled = navigator.onLine === false;
-  if (navigator.onLine === false) { void preview.cancel(); renderInfoStatus('Perangkat offline'); return; }
+  if (navigator.onLine === false) { void preview.cancel(); renderInfoStatus(t('Perangkat offline')); return; }
   void preview.refresh();
 }
 $('network-select').value = selection;
@@ -57,7 +58,7 @@ $('network-select').addEventListener('change', () => {
   const persisted = saveNetworkPreference(selection);
   renderNetwork(); closeEditor();
   if (!$('network-edit').hidden) $('network-edit').focus({preventScroll:true});
-  if (!persisted) $('network-hint').textContent += ' · Halaman ini saja';
+  if (!persisted) $('network-hint').textContent += t(' · Halaman ini saja');
 });
 $('network-select').addEventListener('keydown', event => { if (event.key === 'Escape') { closeEditor(); $('network-edit').focus(); } });
 for (const connection of new Set([navigator.connection,navigator.mozConnection,navigator.webkitConnection])) connection?.addEventListener?.('change',()=>{if(!active)renderNetwork();});
@@ -66,7 +67,7 @@ function setView(state, status, detail = '') {
   layout.dataset.testState = state;
   layout.classList.toggle('is-compact', !running && !completed);
   layout.setAttribute('aria-busy', String(running));
-  $('video-phase').textContent = ({idle:'Siap',running:'Pengujian',completed:'Selesai',cancelled:'Dibatalkan',error:'Terhenti'})[state];
+  $('video-phase').textContent = ({idle:t('Siap'),running:t('Pengujian'),completed:t('Selesai'),cancelled:t('Dibatalkan'),error:t('Terhenti')})[state];
   $('video-state').textContent = status;
   $('video-detail').textContent = detail;
   $('video-player').hidden = !running;
@@ -84,7 +85,7 @@ function setView(state, status, detail = '') {
 }
 $('video-copy').addEventListener('click', async () => {
   if (!latestResult) return;
-  try { await copyVideoResult(latestResult); $('video-save-status').textContent = 'Hasil disalin'; }
+  try { await copyVideoResult(latestResult); $('video-save-status').textContent = t('Hasil disalin'); }
   catch (error) { $('video-save-status').textContent = error.message; }
 });
 const cancel = () => active?.abort();
@@ -100,67 +101,67 @@ async function start() {
   latestResult = null; $('video-copy').disabled = true; $('video-save-status').textContent = '';
   $('video-progress').value = 0; $('video-playing-level').textContent = '';
   steps.forEach(step => step.classList.remove('is-active','is-complete'));
-  setView('running','Menyiapkan video…');
+  setView('running',t('Menyiapkan video…'));
   $('video-cancel').focus({preventScroll:true});
   const execute = async () => {
     const timestamp = new Date().toISOString();
     $('test-time').textContent = formatDate(timestamp);
     let info = null;
     try { info = await fetchConnectionInfo({ signal: controller.signal }); } catch { /* Connection metadata is optional. */ }
-    if (controller.signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
+    if (controller.signal.aborted) throw new DOMException(t('Dibatalkan'), 'AbortError');
     const client = info?.client;
     const network = detectNetwork(selection, navigator, client);
     const location = locationSnapshot(client);
     const provider = providerSnapshot(client);
-    if (info) renderInfo(info,network); else { renderInfoStatus('Tidak tersedia'); renderNetwork(network); }
+    if (info) renderInfo(info,network); else { renderInfoStatus(t('Tidak tersedia')); renderNetwork(network); }
     const result = await runVideoTest(video, {
       signal: controller.signal,
       onLevel: level => {
-        $('video-state').textContent = `Menguji ${level}p…`;
+        $('video-state').textContent = `${t('Menguji')} ${level}p…`;
         $('video-playing-level').textContent = `${level}p${level === 2160 ? ' · 4K' : ''}`;
         $('video-progress').value = 0;
         for (const step of steps) { step.classList.toggle('is-active',Number(step.dataset.videoStep)===level); step.classList.toggle('is-complete',Number(step.dataset.videoStep)<level); }
       },
       onProgress: p => { $('video-progress').value = p.progress; },
     });
-    if (controller.signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
-    const resolution = result.resolution ? `${result.resolution}p${result.resolution === 2160 ? ' (4K)' : ''}` : 'Belum memenuhi';
+    if (controller.signal.aborted) throw new DOMException(t('Dibatalkan'), 'AbortError');
+    const resolution = result.resolution ? `${result.resolution}p${result.resolution === 2160 ? ' (4K)' : ''}` : t('Belum memenuhi');
     $('video-resolution').textContent = resolution;
     $('video-resolution').classList.toggle('is-long', !result.resolution);
-    $('video-gauge-value').textContent = result.resolution ? `${result.resolution}p` : 'Belum memenuhi';
+    $('video-gauge-value').textContent = result.resolution ? `${result.resolution}p` : t('Belum memenuhi');
     $('video-gauge-value').classList.toggle('is-long', !result.resolution);
     $('video-gauge-unit').textContent = result.resolution === 2160 ? '4K Ultra HD' : '';
     $('video-load').textContent = seconds(result.sample?.startupMs);
-    $('video-buffer').textContent = result.sample?.startupMs == null ? '—' : `${result.sample.bufferCount} kali`;
+    $('video-buffer').textContent = result.sample?.startupMs == null ? '—' : `${result.sample.bufferCount} ${t('kali')}`;
     $('video-buffer-duration').textContent = result.sample?.startupMs == null ? '' : `Total ${seconds(result.sample.bufferMs)}`;
-    $('video-sample-label').textContent = result.sample ? `Metrik pada ${result.sample.resolution}p` : 'Belum ada sampel';
+    $('video-sample-label').textContent = result.sample ? `${t('Metrik pada')} ${result.sample.resolution}p` : t('Belum ada sampel');
     const list = $('video-levels'); list.replaceChildren();
     for (const sample of result.results) {
       const row = document.createElement('tr');
-      const status = qualifies(sample) ? 'Lulus' : videoFailureMessage(sample.reason);
-      for (const value of [`${sample.resolution}p`, seconds(sample.startupMs), sample.startupMs === null ? '—' : `${sample.bufferCount} kali · ${seconds(sample.bufferMs)}`, status]) { const cell = document.createElement('td'); cell.textContent = value; row.append(cell); }
+      const status = qualifies(sample) ? t('Lulus') : t(videoFailureMessage(sample.reason));
+      for (const value of [`${sample.resolution}p`, seconds(sample.startupMs), sample.startupMs === null ? '—' : `${sample.bufferCount} ${t('kali')} · ${seconds(sample.bufferMs)}`, status]) { const cell = document.createElement('td'); cell.textContent = value; row.append(cell); }
       list.append(row);
     }
     for (const step of steps) { step.classList.remove('is-active'); step.classList.toggle('is-complete', result.results.some(sample=>sample.resolution===Number(step.dataset.videoStep)&&qualifies(sample))); }
-    $('video-location').textContent = locationLabel(location, 'Tidak tersedia');
+    $('video-location').textContent = locationLabel(location, t('Tidak tersedia'));
     latestResult = validateVideoResult({ ...result, id: globalThis.crypto?.randomUUID?.() || `video-${Date.now()}`, timestamp, location, provider, network });
     if (latestResult) {
       const saved = saveVideoResult(latestResult);
       $('video-copy').disabled = false;
-      $('video-save-status').textContent = saved.warning || 'Hasil tersimpan di Results';
-    } else $('video-save-status').textContent = 'Belum ada pemutaran yang dapat disimpan';
-    const status = result.resolution ? 'Tes video selesai' : videoFailureMessage(result.sample?.reason);
-    $('video-summary-title').textContent = result.resolution ? 'Pengujian selesai' : 'Hasil pengujian video';
+      $('video-save-status').textContent = saved.warning || t('Hasil tersimpan di Results');
+    } else $('video-save-status').textContent = t('Belum ada pemutaran yang dapat disimpan');
+    const status = result.resolution ? t('Tes video selesai') : t(videoFailureMessage(result.sample?.reason));
+    $('video-summary-title').textContent = result.resolution ? t('Pengujian selesai') : t('Hasil pengujian video');
     setView('completed',status);
   };
   try {
     await preview.cancel();
     await withVideoLock(navigator.locks, controller.signal, execute, () => {
-      setView('error','Ada pengujian lain yang sedang berjalan','Silakan coba lagi');
+      setView('error',t('Ada pengujian lain yang sedang berjalan'),t('Silakan coba lagi'));
     });
   } catch (error) {
     const aborted = controller.signal.aborted || error?.name === 'AbortError';
-    setView(aborted?'cancelled':'error',aborted?'Tes dibatalkan':error?.name==='SecurityError'?'Browser membatasi akses tes. Buka KLERO langsung di tab browser':'Tes video gagal dimulai. Muat ulang halaman dan coba lagi','Silakan coba lagi');
+    setView(aborted?'cancelled':'error',aborted?t('Tes dibatalkan'):error?.name==='SecurityError'?t('Browser membatasi akses tes. Buka KLERO langsung di tab browser'):t('Tes video gagal dimulai. Muat ulang halaman dan coba lagi'),t('Silakan coba lagi'));
     if (!aborted) console.warn('KLERO video test:', error?.name || 'Error');
   } finally {
     active = null;

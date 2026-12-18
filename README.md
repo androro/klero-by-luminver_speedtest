@@ -2,7 +2,15 @@
 
 **Internet Speed Test · Test your connection.**
 
-Developer: Lumin Vertikal Studio. Versi **1.4.3** — antarmuka Speedtest dan Video seragam; riwayat video dan lokasi perkiraan tersimpan; lokasi perkiraan berbasis IP dan tes video hingga 2160p dipertahankan. Engine speedtest, Geist dan branding dipertahankan.
+Developer: Lumin Vertikal Studio. Versi **1.5.0**.
+
+## Musim dingin dan bahasa Inggris
+
+- Pilih ❄ di header untuk mematikan atau mengaktifkan tema Natal dan Tahun Baru. Tema aktif secara default sepanjang tahun sampai dimatikan. Dekorasi SVG statis dilayani dari domain yang sama tanpa animasi berulang.
+- Pilih EN untuk bahasa Inggris atau ID untuk kembali ke bahasa Indonesia. Pergantian bahasa memuat ulang halaman. Tombol bahasa dinonaktifkan saat tes aktif. Hasil tersimpan dapat dibuka kembali di Results.
+- Preferensi tersimpan di browser dengan kunci klero:lang dan klero:winter. Jika penyimpanan diblokir, bahasa Inggris juga dapat diakses melalui ?lang=en. Riwayat lama tetap dapat dibaca.
+- Kamus bahasa Inggris berada di public/js/en.js. Teks antarmuka asli berfungsi sebagai kunci. Perbarui kamus jika mengubah teks. Tampilan musiman berada di public/css/winter.css.
+- Metode tes, kebijakan cache video, API dan konfigurasi Vercel tetap sama.
 
 ## Antarmuka seragam (1.4.3)
 

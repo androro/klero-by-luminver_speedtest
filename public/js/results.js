@@ -1,3 +1,4 @@
+import { t, translateNote } from './i18n.js';
 import { sanitizeLocation, locationLabel } from './location-context.js';
 import { summarizeLoadedLatency } from './loaded-latency.js';
 import { sanitizeNetwork, sanitizeProvider, networkLabel, providerLabel } from './network-context.js';
@@ -138,7 +139,7 @@ export function validateResult(value) {
     id: value.id, timestamp: new Date(value.timestamp).toISOString(),
     download: value.download, upload: value.upload, ping: value.ping, jitter: value.jitter,
     server: {
-      name: safeString(value.server?.name, 100) || 'Server pengujian',
+      name: safeString(value.server?.name, 100) || t('Server pengujian'),
       region: safeString(value.server?.region, 32),
       platform: ['vercel', 'local'].includes(value.server?.platform) ? value.server.platform : 'unknown',
     },
@@ -192,7 +193,7 @@ export function validateResult(value) {
 
 export function loadHistory(storage) {
   const target = storageOrNull(storage);
-  if (!target) return { items: [], warning: 'Penyimpanan browser tidak tersedia. Hasil tetap bisa disalin pada sesi ini.' };
+  if (!target) return { items: [], warning: t('Penyimpanan browser tidak tersedia. Hasil tetap bisa disalin pada sesi ini.') };
   try {
     const raw = target.getItem(HISTORY_KEY);
     if (!raw) return { items: [], warning: null };
@@ -200,15 +201,15 @@ export function loadHistory(storage) {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) throw new Error('Invalid history.');
     const items = parsed.map(validateResult).filter(Boolean).sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)).slice(0, MAX_HISTORY);
-    return { items, warning: items.length < Math.min(parsed.length, MAX_HISTORY) ? 'Sebagian riwayat tidak valid dan tidak ditampilkan.' : null };
+    return { items, warning: items.length < Math.min(parsed.length, MAX_HISTORY) ? t('Sebagian riwayat tidak valid dan tidak ditampilkan.') : null };
   } catch {
-    return { items: [], warning: 'Riwayat tidak dapat dibaca. Anda tetap bisa melakukan pengujian; hapus riwayat untuk mereset data lokal.' };
+    return { items: [], warning: t('Riwayat tidak dapat dibaca. Anda tetap bisa melakukan pengujian; hapus riwayat untuk mereset data lokal.') };
   }
 }
 
 export function saveResult(result, storage) {
   const clean = validateResult(result);
-  if (!clean) return { items: loadHistory(storage).items, warning: 'Hasil tidak lengkap sehingga tidak disimpan.' };
+  if (!clean) return { items: loadHistory(storage).items, warning: t('Hasil tidak lengkap sehingga tidak disimpan.') };
   const target = storageOrNull(storage);
   const items = [clean, ...loadHistory(target).items.filter(item => item.id !== clean.id)].slice(0, MAX_HISTORY);
   try {
@@ -218,7 +219,7 @@ export function saveResult(result, storage) {
     target.setItem(HISTORY_KEY, serialized);
     return { items, warning: null };
   } catch {
-    return { items, warning: 'Hasil selesai, tetapi tidak dapat disimpan di browser. Salin hasil sebelum menutup halaman.' };
+    return { items, warning: t('Hasil selesai, tetapi tidak dapat disimpan di browser. Salin hasil sebelum menutup halaman.') };
   }
 }
 
@@ -229,7 +230,7 @@ export function clearHistory(storage) {
     target.removeItem(HISTORY_KEY);
     return { items: [], warning: null };
   } catch {
-    return { ...loadHistory(storage), warning: 'Riwayat tidak dapat dihapus. Periksa izin penyimpanan browser.' };
+    return { ...loadHistory(storage), warning: t('Riwayat tidak dapat dihapus. Periksa izin penyimpanan browser.') };
   }
 }
 
@@ -239,48 +240,48 @@ export function formatResultText(result) {
   const parallel = isParallelMethod(result.details?.method);
   const lines = [
     'KLERO by LuminVer',
-    `Waktu: ${formatDate(result.timestamp)} (${Intl.DateTimeFormat().resolvedOptions().timeZone})`,
-    `Download${applicationThroughput ? ' (throughput aplikasi)' : ''}: ${formatNumber(result.download)} Mbps`,
+    `${t('Waktu:')} ${formatDate(result.timestamp)} (${Intl.DateTimeFormat().resolvedOptions().timeZone})`,
+    `Download${applicationThroughput ? t(' (throughput aplikasi)') : ''}: ${formatNumber(result.download)} Mbps`,
     ...(byteBasis === 'encoded-body'
-      ? ['Basis download: byte body HTTP sebelum dekompresi; tidak mencakup header atau overhead transport.']
+      ? [t('Basis download: byte body HTTP sebelum dekompresi; tidak mencakup header atau overhead transport.')]
       : applicationThroughput
-        ? ['Basis download: byte payload setelah dekompresi. Ukuran body terkompresi tidak tersedia untuk sebagian request; seluruh fase memakai basis payload.'] : []),
+        ? [t('Basis download: byte payload setelah dekompresi. Ukuran body terkompresi tidak tersedia untuk sebagian request; seluruh fase memakai basis payload.')] : []),
     `Upload: ${formatNumber(result.upload)} Mbps`,
     `Ping HTTP (median): ${formatNumber(result.ping)} ms`,
-    `Jitter HTTP (rata-rata |ΔRTT|): ${formatNumber(result.jitter)} ms`,
-    ...(result.details?.loadedLatency ? ['download', 'upload'].map(phase => `${phase === 'download' ? 'Download' : 'Upload'} latency: ${Number.isFinite(result.details.loadedLatency[phase]?.value) ? formatNumber(result.details.loadedLatency[phase].value) + ' ms' : 'Tidak tersedia'}`) : []),
-    `Jenis koneksi saat mulai: ${result.network ? networkLabel(result.network) : "Tidak tercatat"}`,
-    `Provider: ${result.provider ? providerLabel(result.provider) : "Tidak tercatat"}`,
-    `Lokasi perkiraan: ${locationLabel(result.location)}`,
-    `Server: ${result.server?.name || 'Tidak tersedia'}${result.server?.region ? ` / ${result.server.region}` : ''}`,
+    `Jitter HTTP (${t('rata-rata')} |ΔRTT|): ${formatNumber(result.jitter)} ms`,
+    ...(result.details?.loadedLatency ? ['download', 'upload'].map(phase => `${phase === 'download' ? 'Download' : 'Upload'} latency: ${Number.isFinite(result.details.loadedLatency[phase]?.value) ? formatNumber(result.details.loadedLatency[phase].value) + ' ms' : t('Tidak tersedia')}`) : []),
+    `${t('Jenis koneksi saat mulai:')} ${result.network ? networkLabel(result.network) : t('Tidak tercatat')}`,
+    `Provider: ${result.provider ? providerLabel(result.provider) : t('Tidak tercatat')}`,
+    `${t('Lokasi perkiraan:')} ${locationLabel(result.location)}`,
+    `Server: ${t(result.server?.name) || t('Tidak tersedia')}${result.server?.region ? ` / ${result.server.region}` : ''}`,
     parallel
-      ? 'Metode: request HTTP paralel adaptif. Total byte dihitung terhadap satu interval bersama, dari request terukur pertama sampai respons terakhir selesai. Warm-up tidak masuk hasil.'
-      : 'Metode: transfer HTTP berurutan; waktu request sampai seluruh respons diterima.',
-    'Hasil menggambarkan jalur ke endpoint ini, bukan kapasitas absolut koneksi.',
+      ? t('Metode: request HTTP paralel adaptif. Total byte dihitung terhadap satu interval bersama, dari request terukur pertama sampai respons terakhir selesai. Warm-up tidak masuk hasil.')
+      : t('Metode: transfer HTTP berurutan; waktu request sampai seluruh respons diterima.'),
+    t('Hasil menggambarkan jalur ke endpoint ini, bukan kapasitas absolut koneksi.'),
   ];
   if (parallel) {
     for (const phase of ['download', 'upload']) {
       const detail = result.details?.[phase];
       if (!detail) continue;
       const warmup = detail.warmup;
-      lines.push(`Rincian ${phase}: ${formatNumber(detail.durationMs / 1000)} s terukur, ${detail.requests} request, puncak ${detail.concurrencyPeak} request bersamaan. Pemanasan: ${formatBytes(warmup?.bytes || 0)} / ${formatNumber((warmup?.durationMs || 0) / 1000)} s, di luar hasil. Total payload termasuk pemanasan: ${formatBytes(detail.totalTransferredBytes)}.`);
+      lines.push(`${t('Rincian')} ${phase}: ${formatNumber(detail.durationMs / 1000)} ${t('s terukur,')} ${detail.requests} ${t('request, puncak')} ${detail.concurrencyPeak} ${t('request bersamaan. Pemanasan:')} ${formatBytes(warmup?.bytes || 0)} / ${formatNumber((warmup?.durationMs || 0) / 1000)} ${t('s, di luar hasil. Total payload termasuk pemanasan:')} ${formatBytes(detail.totalTransferredBytes)}.`);
     }
-    if (result.details?.profile) lines.push(`Profil: ${result.details.profile}.`);
+    if (result.details?.profile) lines.push(`${t('Profil:')} ${result.details.profile}.`);
     if (result.details?.method === SUSTAINED_METHOD) {
       const a = transferActivity(result.details.upload);
-      lines.push(`Aktivitas upload: rata-rata ${formatNumber(a.averageActive)} request aktif; idle ${formatNumber(a.idleMs / 1000)} s; rata-rata payload ${formatBytes(a.meanPayloadBytes)}.`);
+      lines.push(`${t('Aktivitas upload:')} ${t('rata-rata')} ${formatNumber(a.averageActive)} ${t('request aktif')}; idle ${formatNumber(a.idleMs / 1000)} s; ${t('rata-rata')} payload ${formatBytes(a.meanPayloadBytes)}.`);
     }
-    lines.push('Request bersamaan dapat memakai koneksi HTTP yang sama; jumlah request bukan jumlah koneksi TCP.');
+    lines.push(t('Request bersamaan dapat memakai koneksi HTTP yang sama; jumlah request bukan jumlah koneksi TCP.'));
   }
   const scores = qualityScores(result);
-  if (scores) lines.push(`Estimasi kualitas KLERO: ${Object.entries(scores).map(([key, score]) => `${({browsing:'Browsing',gaming:'Gaming',streaming:'Streaming',videoCall:'Video call'})[key]} ${score}/5 (${QUALITY_LABELS[score]})`).join(' · ')}. Bukan pengujian aplikasi langsung.`);
-  if (result.notes?.length) lines.push(`Catatan: ${result.notes.join(' ')}`);
+  if (scores) lines.push(`${t('Estimasi kualitas KLERO:')} ${Object.entries(scores).map(([key, score]) => `${({browsing:'Browsing',gaming:'Gaming',streaming:'Streaming',videoCall:'Video call'})[key]} ${score}/5 (${QUALITY_LABELS[score]})`).join(' · ')}. ${t('Bukan pengujian aplikasi langsung.')}`);
+  if (result.notes?.length) lines.push(`${t('Catatan:')} ${result.notes.map(translateNote).join(' ')}`);
   return lines.join('\n');
 }
 
 export function formatDiagnosticsJSON(result) {
   const clean = validateResult(result);
-  if (!clean) throw new Error('Rincian pengukuran tidak valid sehingga tidak dapat disalin.');
+  if (!clean) throw new Error(t('Rincian pengukuran tidak valid sehingga tidak dapat disalin.'));
   return JSON.stringify(clean, null, 2);
 }
 
@@ -292,29 +293,29 @@ export async function copyText(text) {
   textarea.value = text;
   textarea.className = 'copy-helper';
   textarea.setAttribute('readonly', '');
-  textarea.setAttribute('aria-label', 'Hasil pengujian untuk disalin');
+  textarea.setAttribute('aria-label', t('Hasil pengujian untuk disalin'));
   document.body.append(textarea);
   textarea.select();
   textarea.setSelectionRange(0, text.length);
   let copied = false;
   try { copied = document.execCommand('copy'); } finally { textarea.remove(); }
-  if (!copied) throw new Error('Browser menolak clipboard. Izinkan akses clipboard atau gunakan HTTPS.');
+  if (!copied) throw new Error(t('Browser menolak clipboard. Izinkan akses clipboard atau gunakan HTTPS.'));
 }
 
 export function formatPublicResultText(result) {
-  const latency = phase => Number.isFinite(result.details?.loadedLatency?.[phase]?.value) ? `${formatNumber(result.details.loadedLatency[phase].value)} ms` : 'Tidak tersedia';
+  const latency = phase => Number.isFinite(result.details?.loadedLatency?.[phase]?.value) ? `${formatNumber(result.details.loadedLatency[phase].value)} ms` : t('Tidak tersedia');
   const scores = qualityScores(result);
   return [
-    'KLERO by LuminVer', `Waktu: ${formatDate(result.timestamp)}`,
-    `Download${result.details?.download?.byteBasis === 'decoded-body' ? ' aplikasi' : ''}: ${formatNumber(result.download)} Mbps`,
+    'KLERO by LuminVer', `${t('Waktu:')} ${formatDate(result.timestamp)}`,
+    `Download${result.details?.download?.byteBasis === 'decoded-body' ? t(' aplikasi') : ''}: ${formatNumber(result.download)} Mbps`,
     `Upload: ${formatNumber(result.upload)} Mbps`, `Ping: ${formatNumber(result.ping)} ms`, `Jitter: ${formatNumber(result.jitter)} ms`,
     `Download latency: ${latency('download')}`, `Upload latency: ${latency('upload')}`,
-    `Jenis koneksi: ${result.network ? networkLabel(result.network) : 'Tidak tercatat'}`,
-    `Provider: ${result.provider ? providerLabel(result.provider) : 'Tidak tercatat'}`,
-    `Lokasi perkiraan: ${locationLabel(result.location)}`,
-    `Server: ${result.server?.name || 'Tidak tersedia'}${result.server?.region ? ' / ' + result.server.region : ''}`,
-    ...(scores ? [`Estimasi kualitas: Browsing ${scores.browsing}/5 · Gaming ${scores.gaming}/5 · Streaming ${scores.streaming}/5 · Video call ${scores.videoCall}/5`] : []),
-    ...(result.server?.platform === 'local' ? ['Pengujian lokal, bukan koneksi internet.'] : []),
+    `${t('Jenis koneksi:')} ${result.network ? networkLabel(result.network) : t('Tidak tercatat')}`,
+    `Provider: ${result.provider ? providerLabel(result.provider) : t('Tidak tercatat')}`,
+    `${t('Lokasi perkiraan:')} ${locationLabel(result.location)}`,
+    `Server: ${t(result.server?.name) || t('Tidak tersedia')}${result.server?.region ? ' / ' + result.server.region : ''}`,
+    ...(scores ? [`${t('Estimasi kualitas:')} Browsing ${scores.browsing}/5 · Gaming ${scores.gaming}/5 · Streaming ${scores.streaming}/5 · Video call ${scores.videoCall}/5`] : []),
+    ...(result.server?.platform === 'local' ? [t('Pengujian lokal, bukan koneksi internet.')] : []),
   ].join('\n');
 }
 export function copyResult(result) { return copyText(formatPublicResultText(result)); }
