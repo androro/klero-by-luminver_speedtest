@@ -1,27 +1,22 @@
 .preferences { display:flex; gap:4px; flex-shrink:0; margin-left:-26px }
 .preferences button { width:34px; height:34px; border-radius:9px; border:1px solid var(--border); color:var(--muted); background:transparent; font-size:12px; font-weight:600; padding:0 }
 .preferences button:first-child { font:20px/1 sans-serif }
-.preferences button:hover,.preferences button[aria-pressed=true] { background:#203338; color:#b7ece9; border-color:#416267 }
+.preferences button:hover,.preferences button[aria-pressed=true] { background:var(--surface-raised); color:var(--green); border-color:var(--green-dark) }
 @media(max-width:1100px){.preferences { margin-left:0 }}
 @media(max-width:820px){.preferences { margin-left:4px }}
 @media(max-width:390px){
   #connection-status {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
 }
-.winter { --bg:#0d161e; --surface:#14232d; --surface-raised:#1a303b; --surface-soft:#203441; --border:#314650; --border-soft:#263c48; --green:#abe1cd; --green-dark:#7ebfa8 }
-.winter body { min-height:100vh; background: url('/assets/snow.svg') repeat,radial-gradient(ellipse at 50% 0%,#203e48,transparent 70%),var(--bg) }
-.winter .site-header { background:#0f1c25 }
 .winter .brand { position:relative }
 .winter .brand::before { content:''; position:absolute; left:-7px; top:-12px; width:34px; height:25px; background:url('/assets/hat.svg') center/contain no-repeat; pointer-events:none; transform:rotate(-17deg) }
 .winter .gauge-panel {
   background: url('/assets/solstice.svg') left bottom / 31% auto no-repeat,
               url('/assets/midnight.svg') right bottom / 31% auto no-repeat,
-              radial-gradient(ellipse at 50% 40%, #21414780, transparent 62%),var(--surface);
+              var(--surface);
 }
-.winter .test-layout:not([aria-busy=true]) .go-button { box-shadow:0 0 36px #80e6cf14, inset 0 0 26px #80e6cf0c }
 .winter .site-footer::before { content:'✦'; color:#efc882 }
-.winter .about-section,.winter .history-section { text-shadow:0 1px 3px var(--bg) }
 @media(max-width:820px){
- .winter .gauge-panel { background-image:radial-gradient(ellipse at 50% 40%, #21414780, transparent 62%) }
+ .winter .gauge-panel { background-image:none }
  .winter .gauge-panel::before, .winter .gauge-panel::after {
    position:absolute; pointer-events:none; content:""; top:185px; transform:translateY(-50%);
    width:min(21%,155px); aspect-ratio:3/4; background:url('/assets/solstice.svg') center/contain no-repeat;
@@ -40,8 +35,9 @@
 /* The light string hangs in the existing gap below navigation. */
 .winter .site-header { position:relative }
 .winter .site-header::after {
-  content:""; position:absolute; inset:100% 0 auto; height:32px;
-  background:url('/assets/lights.svg') repeat-x center top; pointer-events:none;
+  content:""; position:absolute; inset:calc(100% + 2px) 0 auto; height:30px;
+  background:url('/assets/snow.svg') repeat-x center top,
+             url('/assets/lights.svg') repeat-x center 5px / 148px auto; pointer-events:none;
 }
 .winter .gauge-panel-header::after {
   content:""; position:absolute; top:0; right:13%; width:min(16%,144px);
@@ -49,7 +45,7 @@
   pointer-events:none;
 }
 @media(max-width:820px){
-  .winter .site-header::after { height:24px; background-size:120px 24px }
+  .winter .site-header::after { height:22px; background-size:340px auto,108px auto; background-position:center top,center 4px }
   .winter .gauge-panel-header::after { right:14%; width:13% }
 }
 @media(max-width:630px){
@@ -58,12 +54,12 @@
 }
 .snowfall { display:none }
 @media (prefers-reduced-motion:no-preference) {
-  .winter body,.winter .gauge-panel { isolation:isolate }
+  .winter .gauge-panel { isolation:isolate }
   .winter .snowfall {
-    display:block; position:fixed; inset:0; overflow:hidden; z-index:-1; pointer-events:none;
+    display:block; position:absolute; inset:54px 0 110px; overflow:hidden; z-index:-1; pointer-events:none;
   }
   .winter .gauge-panel .snowfall {
-    position:absolute; top:54px; bottom:110px; mask-image:linear-gradient(90deg,black,transparent 36% 64%,black);
+    mask-image:linear-gradient(90deg,black,transparent 36% 64%,black);
   }
   .snowfall::before,.snowfall::after {
     content:""; position:absolute; inset:-240px -48px 0;
@@ -73,7 +69,7 @@
     opacity:.68; background-position:100px 60px; background-size:160px 120px;
     animation-duration:17s; animation-delay:-6s;
   }
-  body:has(.test-layout[aria-busy=true]) .snowfall { display:none }
+  .test-layout[aria-busy=true] .snowfall { display:none }
 }
 @keyframes drift {
   from { transform:translate3d(0,0,0) }

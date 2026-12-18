@@ -65,11 +65,11 @@ if (location.search && english) {
   }
 }
 
-// Two clipped snow fields keep flakes behind the instrument and outside the header.
-for (const host of [document.body, document.querySelector('.gauge-panel')]) {
-  if (!host) continue;
+// Keep falling snow confined to the test instrument.
+const panel = document.querySelector('.gauge-panel');
+if (panel) {
   const snow = document.createElement('div');
   snow.className = 'snowfall';
   snow.setAttribute('aria-hidden', 'true');
-  host.prepend(snow);
+  panel.prepend(snow);
 }
